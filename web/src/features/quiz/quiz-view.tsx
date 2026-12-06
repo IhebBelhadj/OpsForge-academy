@@ -274,7 +274,7 @@ function Taking({
                   className={cn(
                     "grid size-9 place-items-center rounded-lg border border-rule text-sm font-semibold",
                     done ? "bg-ink text-surface" : "bg-surface",
-                    i === at && "ring-3 ring-amber ring-offset-2 ring-offset-paper",
+                    i === at && "ring-2 ring-spark ring-offset-2 ring-offset-paper",
                   )}
                 >
                   {i + 1}
