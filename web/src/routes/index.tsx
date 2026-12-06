@@ -1,7 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-import { Home } from "@/features/home";
-
+/** The site is its courses: the root goes straight to the catalogue. */
 export const Route = createFileRoute("/")({
-  component: Home,
+  beforeLoad: () => {
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's redirects are thrown, not errors
+    throw redirect({ to: "/courses" });
+  },
 });

@@ -17,8 +17,8 @@ test("a deep link is answered by the app, an unknown page by its not-found view"
   await expect(page.getByRole("heading", { name: "No such course" })).toBeVisible();
   await page.goto("/no/such/page");
   await expect(page.getByRole("heading", { name: "No such page" })).toBeVisible();
-  await page.getByRole("link", { name: "Back to home" }).click();
-  await expect(page).toHaveURL("/");
+  await page.getByRole("link", { name: "Back to the courses" }).click();
+  await expect(page).toHaveURL("/courses");
 });
 
 test("the theme toggle pins light, then dark, then follows the system again", async ({ page }) => {

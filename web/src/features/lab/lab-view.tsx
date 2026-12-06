@@ -326,9 +326,7 @@ export function LabView({ item, number, next }: { item: Item; number: string; ne
               ? `Step ${String(lab.steps.findIndex((s) => s.id === attempt.current_step) + 1)} of ${String(lab.steps.length)}`
               : count(lab.steps.length, "step")}
           </span>
-          <span className="text-ink-soft">
-            {lab.xp} XP{attempt?.hints_used ? `, ${count(attempt.hints_used, "hint")} used` : ""}
-          </span>
+          {attempt?.hints_used ? <span className="text-ink-soft">{count(attempt.hints_used, "hint")} used</span> : null}
           {busy ? (
             <span role="status" className="flex items-center gap-2 text-ink-soft">
               <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />
@@ -590,7 +588,7 @@ function StepRow({
                 ))}
                 {hints.length < step.hints && live ? (
                   <Button variant="link" className="h-auto px-0 text-ink-soft" disabled={busy} onClick={onHint}>
-                    <Lightbulb aria-hidden /> Show hint {hints.length + 1} of {step.hints} (costs XP)
+                    <Lightbulb aria-hidden /> Show hint {hints.length + 1} of {step.hints}
                   </Button>
                 ) : null}
               </div>
@@ -683,9 +681,8 @@ function Debrief({
         <Lamp on="green" /> Every step passed. The lab is torn down and the links healed.
       </p>
       <h2 className="mt-1 text-2xl font-semibold tracking-[-0.01em]">Lab passed</h2>
-      <dl className="mt-4 grid grid-cols-3 gap-3">
+      <dl className="mt-4 grid grid-cols-2 gap-3">
         {[
-          ["XP", `+${String(attempt.xp ?? 0)}`],
           ["Time", attempt.seconds === null ? "–" : duration(Math.max(1, Math.round(attempt.seconds / 60)))],
           ["Hints", String(attempt.hints_used)],
         ].map(([t, v]) => (

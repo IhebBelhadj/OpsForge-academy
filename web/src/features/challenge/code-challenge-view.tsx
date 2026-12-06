@@ -155,7 +155,6 @@ export function CodeChallengeView({
         </h1>
         <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <DifficultyLabel level={challenge.difficulty} />
-          <span className="text-ink-soft">{challenge.xp} XP</span>
           <span className="text-ink-soft">
             {code.cases} test cases, {challenge.time_limit_s} s limit
           </span>
@@ -390,7 +389,6 @@ function Outcome({
             : `${String(outcome.passed)} / ${String(outcome.total)} ${kind === "run" ? "examples" : "test cases"} passed, ${outcome.seconds.toFixed(2)} s`}
         </span>
       </p>
-      {kind === "submit" && good && outcome.xp > 0 ? <p className="mt-1 text-sm">+{outcome.xp} XP</p> : null}
       <ol className="mt-3 space-y-2">
         {outcome.cases.map((c) => (
           <li key={c.n} className="flex gap-2 text-sm">

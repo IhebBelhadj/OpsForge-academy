@@ -151,8 +151,8 @@ describe("a coding challenge", () => {
     await user.clear(editor);
     await user.keyboard("right");
     await user.click(screen.getByRole("button", { name: "Submit" }));
-    expect(await screen.findByText("+50 XP")).toBeInTheDocument();
     expect(await screen.findByRole("tab", { name: "Submissions (2)" })).toBeInTheDocument();
+    expect(screen.queryByText(/XP/)).toBeNull();
     // Tabs inside resizable panels activate on focus (a click would grab the divider)
     act(() => {
       screen.getByRole("tab", { name: "Submissions (2)" }).focus();

@@ -114,7 +114,6 @@ function ManifestChallengeView({ item, number, next }: { item: Item; number: str
         </h1>
         <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <DifficultyLabel level={challenge.difficulty} />
-          <span className="text-ink-soft">{challenge.xp} XP</span>
           <span className="text-ink-soft">Ready within {duration(Math.ceil(challenge.time_limit_s / 60))}</span>
         </p>
         <Markdown className="mt-5">{challenge.statement}</Markdown>

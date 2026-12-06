@@ -46,8 +46,8 @@ function NotFound() {
     <section>
       <h1 className="text-2xl font-semibold">No such page</h1>
       <p className="mt-3 text-ink-soft">
-        <Link to="/" className="underline underline-offset-4">
-          Back to home
+        <Link to="/courses" className="underline underline-offset-4">
+          Back to the courses
         </Link>
       </p>
     </section>

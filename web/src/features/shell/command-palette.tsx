@@ -1,8 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { ItemIcon } from "@/components/item-icon";
+import { queries } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import {
   CommandDialog,
@@ -11,14 +12,13 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandShortcut,
 } from "@/components/ui/command";
-import { lines, problems } from "@/mock";
 
 import { pages } from "./pages";
 
-/** Ctrl+K (design.md §6): jump to a page, a course or anything to practise. */
+/** Ctrl+K (design.md §6): jump to a page or a course. */
 export function CommandPalette() {
+  const courses = useQuery(queries.courses());
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
 
@@ -69,12 +69,12 @@ export function CommandPalette() {
         open={open}
         onOpenChange={setOpen}
         title="Search"
-        description="Go to a page, a course or something to practise"
+        description="Go to a page or a course"
         className="bg-surface"
       >
-        <CommandInput placeholder="Search courses, labs and challenges" />
+        <CommandInput placeholder="Search pages and courses" />
         <CommandList>
-          <CommandEmpty>Nothing matches. Try a topic, like “services”.</CommandEmpty>
+          <CommandEmpty>Nothing matches. Try a course title, like “Kubernetes”.</CommandEmpty>
           <CommandGroup heading="Pages">
             {pages.map((p) => (
               <CommandItem
@@ -88,33 +88,21 @@ export function CommandPalette() {
               </CommandItem>
             ))}
           </CommandGroup>
-          <CommandGroup heading="Courses">
-            {lines.map((l) => (
-              <CommandItem
-                key={l.course}
-                onSelect={() => {
-                  go(() => navigate({ to: "/roadmap", search: { course: l.course } }));
-                }}
-              >
-                {l.title}
-              </CommandItem>
-            ))}
-          </CommandGroup>
-          <CommandGroup heading="Practice">
-            {problems.map((p) => (
-              <CommandItem
-                key={p.id}
-                value={`${p.title} ${p.topics.join(" ")}`}
-                onSelect={() => {
-                  go(() => navigate({ to: "/learn/$course/$item", params: p.to }));
-                }}
-              >
-                <ItemIcon type={p.type} />
-                {p.title}
-                <CommandShortcut className="capitalize">{p.type}</CommandShortcut>
-              </CommandItem>
-            ))}
-          </CommandGroup>
+          {courses.data?.length ? (
+            <CommandGroup heading="Courses">
+              {courses.data.map((c) => (
+                <CommandItem
+                  key={c.id}
+                  value={`${c.title} ${c.subtitle}`}
+                  onSelect={() => {
+                    go(() => navigate({ to: "/courses/$course", params: { course: c.id } }));
+                  }}
+                >
+                  {c.title}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ) : null}
         </CommandList>
       </CommandDialog>
     </>

@@ -99,7 +99,8 @@ describe("the course player", () => {
       await user.click(screen.getByRole("checkbox", { name: phase }));
     await user.click(screen.getByRole("button", { name: "Submit quiz" }));
     expect(await screen.findByRole("heading", { name: "Passed: 2 of 2" })).toBeInTheDocument();
-    expect(screen.getByText(/\+20 XP, your first pass/)).toBeInTheDocument();
+    expect(screen.getByText(/% to pass\. Passed\.$/)).toBeInTheDocument();
+    expect(screen.queryByText(/XP/)).toBeNull();
   });
 
   it("continues an attempt left open, and submits it by itself when its time is up", async () => {
@@ -133,8 +134,9 @@ describe("the course player", () => {
 
     await user.click(screen.getByRole("button", { name: "Applied" }));
     expect(await screen.findByRole("heading", { name: "Lab passed" })).toBeInTheDocument();
-    expect(screen.getByText("+90")).toBeInTheDocument();
     expect(screen.getByText("7 min")).toBeInTheDocument();
+    expect(screen.queryByText("+90")).toBeNull();
+    expect(screen.queryByText(/XP/)).toBeNull();
   });
 
   it("serves the lab's text while OpsForge is out of reach, but cannot start it", async () => {
@@ -247,6 +249,7 @@ describe("the course player", () => {
     await user.click(screen.getByRole("button", { name: "Submit" }));
     expect(await screen.findByText("Accepted", {}, { timeout: 2000 })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Solution" })).toBeInTheDocument();
+    expect(screen.queryByText(/XP/)).toBeNull();
   });
 
   it("says when the item is not in the course", async () => {
