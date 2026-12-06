@@ -10,10 +10,15 @@ Layouts are borrowed from products learners already know, one per job:
 | Lab | **Killercoda** (steps left with click-to-run commands, terminal right with an editor tab, a Check button per step) | The established pattern for "do it in a real terminal while reading instructions". |
 | Editor | **VS Code** (explorer, tabs, breadcrumbs, command palette, diff), through Monaco | The editor learners already know; frontend.md "Editor". |
 
-What is **not** borrowed: logos, names, brand colours (Udemy purple, LeetCode orange) or illustrations. Visual identity
-stays Phase 10's (`web/app.css` tokens): enamel/paper/ink palette, lamps as the only colour, Overpass for UI, Source
-Serif 4 for reading, JetBrains Mono in terminals and code. The mimic panel (live map of the lab) stays the one bold
-element and appears where the lab matters: the course page header and the lab screen.
+What is **not** borrowed: logos, names, brand colours (Udemy purple, LeetCode orange) or illustrations. The visual
+identity is OpsForge's own (2026-12-06, `web/src/styles/app.css`): its logo, a V of two lightning bolts, crimson and
+cyan, is the mark in the header and the favicon, and its split is the palette: **spark** (the cyan) for what works
+and what you can act on (links, the primary button, focus, the current place, healthy links), **red** (the logo's
+crimson) for what is broken (faults, cut links, failed checks, destructive actions); green for passed, amber for
+changed live, nothing else. Night navy ground, dark by default, a light theme with the same two hues. Chakra Petch
+for page headings and the wordmark, IBM Plex Sans for the UI, Source Serif 4 for lecture prose, JetBrains Mono for
+code. The one bold element is the course cover: the logo's rays drawn again per course. Every graph (the lab map
+today) is React Flow through `web/src/components/flow`.
 
 Implementation stack (frontend.md): React + Vite, shadcn/ui primitives, borrowed registry components (Aceternity,
 Magic UI, Origin UI, Kibo UI), Monaco, xterm.js. Each screen below names the components that build it.
@@ -22,24 +27,24 @@ Magic UI, Origin UI, Kibo UI), Monaco, xterm.js. Each screen below names the com
 
 | Route | Screen |
 |---|---|
-| `/` | Home: resume card with the course's line, streak (five weeks of lamps) and level, next on your line, your courses, recent activity |
-| `/roadmap` | Roadmap (AlgoMonster's learning path as the mimic panel): every course a line off one trunk, every section a station; `?course=` opens a course's first station |
+| `/` | Redirects to `/courses`: the site is its courses |
 | `/courses` | Catalogue: all courses, filtered by level |
 | `/courses/$course` | Course page (landing): overview, what you'll learn, requirements, curriculum accordion |
-| `/practice` | Practice (LeetCode's problem list): every lab, challenge and quiz, filters, "Pick one for me", solved ring, progress by topic |
 | `/learn/$course/$item` | Course player: the item (lecture, quiz, lab or challenge) plus the curriculum sidebar |
 | `/labs/$lab` | A lab outside any course (labs not yet placed in a course) |
-| `/profile`, `/settings` | Profile (LeetCode's: level, a year of practice, solved, badges, courses); theme, terminal, editor and lab preferences |
+| `/settings` | Theme, terminal, editor and lab preferences |
 
-The header: Home, Roadmap, Courses, Practice; search (Ctrl+K, the command palette); streak and level (to the
-profile); theme. Screens whose backends do not exist yet (rewards, labstate, practice, streaks, quiz attempts, lab
-sessions, challenge runs) read `web/src/mock/`, shaped as the API will serve them: hooking a screen up replaces that
-import with a query. The roadmap is the page's one bold element; the station you are at is the only thing that
-moves (`station-current`, off with reduced motion).
+No progress on screen (2026-12-06, "just courses"): no home dashboard, roadmap, practice list, profile, streaks, XP,
+levels or badges; the pass or fail of what is in front of you (a check, a quiz result, a verdict) stays. The server
+still records progress and awards (`/progress`, `/badges`); the page does not show them. The header: the mark and
+"OpsForge Academy" (to the courses), Courses, search (Ctrl+K: pages and courses), settings, theme. Manifest
+challenges still read `web/src/mock/runtime.ts`.
 
 History-mode routes (TanStack Router); the Go server answers unknown non-API paths with `index.html`.
 
-## 1. Catalogue (Udemy "My learning" + course cards)
+## 1. Catalogue (course cards)
+
+The sketch below is the M1 plan; since 2026-12-06 there is no "Continue learning" row and no progress on a card.
 
 ```
 ┌ OpsForge Labs ─ Courses  Badges ───────────────── ○ Lab running, stretched   800 XP ┐
@@ -64,14 +69,14 @@ History-mode routes (TanStack Router); the Go server answers unknown non-API pat
 └─────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- Card = Udemy's: image area, title, one-line subtitle, level, counts, total time; progress bar if started.
-- The "image" is generated, not stock art: a small schematic in the panel's style (a course's sections drawn as
-  stations on a line, passed ones lit). Same component everywhere a course needs a picture.
+- Card: cover, title, one-line subtitle, counts and total time, level.
+- The cover (`CourseCover`) is generated, not stock art: the logo's rays, crimson from the left and cyan from the
+  right, meeting at a point placed by the course id's hash (`focus`, `rise`), so each course has its own. Same
+  component on the course page.
 - Filters: level, and "Runs on this lab" (hides courses whose `layout`/`needs` the running topology can't meet,
   e.g. multi-cluster sections).
 - A course that needs another first shows "After Kubernetes Fundamentals" instead of a lock icon.
-- Built from: shadcn Card, Progress, Select (filters), Badge; Aceternity Card Hover Effect (subtle); the course art is
-  our own SVG component (shared with the course page roadmap).
+- Built from: shadcn Select (the level filter); the cover is our own SVG component.
 
 ## 2. Course page (Udemy course landing)
 
@@ -104,15 +109,13 @@ History-mode routes (TanStack Router); the Go server answers unknown non-API pat
 └───────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- Header and sticky right card as on Udemy; the card's media slot holds the live mimic panel instead of a video
-  preview, plus the course's requirements checked against the running topology (green lamp or an amber line saying
-  which layout to switch to).
-- Curriculum accordion exactly as Udemy: section rows with item count, duration and progress; item rows with a type
-  icon, title, duration and a tick. Items can be opened in any order (Udemy does not lock items); labs keep their own
+- Header and sticky right card as on Udemy; the card's media slot holds the course's cover, then "Start course" and
+  what the course needs (`needs`, `layout`, `requires`).
+- Curriculum accordion as Udemy's: section rows with item count and duration; item rows with a type icon, title and
+  duration (no ticks: no progress on screen). Items can be opened in any order (Udemy does not lock items); labs keep their own
   prerequisites (`requires`) because some build on a previous lab's state.
-- The CTA reads "Start course", then "Continue: 3.2 Pod lifecycle".
-- Built from: shadcn Breadcrumb, Accordion, Card (sticky), Button; Aceternity Timeline restyled as the course
-  roadmap below "What you'll learn"; the mimic panel (labmap feature).
+- The CTA reads "Start course".
+- Built from: shadcn Breadcrumb, Accordion, Button; `CourseCover`.
 
 ## 3. Course player: lecture (Udemy player)
 
@@ -214,7 +217,9 @@ After submit:
   "Paste in terminal" (types without Enter) stays for multi-line blocks.
 - Killercoda's one-step-at-a-time flow with a **Check** button that must pass before the next step opens; failed
   checks show the Phase 10 itemised result ("wanted / found").
-- Right pane tabs: **Terminal**, **Editor** and **Lab map** (the mimic panel, full size); a lamp in the tab lights
+- Right pane tabs: **Terminal**, **Editor** and **Lab map** (the mimic panel, full size: React Flow, read-only, the
+  regions as nodes and the WAN links as edges in spark, amber or red dashed, a list of the links for screen
+  readers); a lamp in the tab lights
   when a link changes, so you notice a fault without switching. The Editor tab is Killercoda's editor tab done with
   Monaco: the attempt's workspace files (manifests the lab provides or the learner creates), shared with the
   terminal's working directory. A lab step can open a file in the editor (`open: web.yaml` in the step).

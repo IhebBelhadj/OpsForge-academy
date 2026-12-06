@@ -147,21 +147,27 @@ the history re-imported, the six labs passed again on it. **Next:** M2 (the cour
   (`POST /api/v1/terminals` requires it); closing it hangs the shell up, and deleting the sandbox does too. Shells are hung up through `RegisterOnShutdown` (hijacked sockets are not
   waited for by `Shutdown`). Leftover shells on the lab host: `pgrep -f api-bashrc` (the pattern matches the checking
   shell itself).
-- Academy web look (2026-10-25, Udemy/LeetCode family): tokens in `web/src/styles/app.css` keep Phase 10's names with
-  new roles (`paper` ground #f7f8fa, `surface` white cards, `enamel` subtle fill, `ink`, `rule` 1px borders, `band` the
-  dark course title band) plus `ember` (#e8590c, the one hue: the learner's own progress, the current item, streak and
-  heatmaps) and `easy/medium/hard`. Chrome stays colourless, the primary button is near-black, cards are 1px `rule` with
-  no shadow; IBM Plex Sans everywhere, Source Serif 4 only for lecture prose, JetBrains Mono only for code. No tracked
-  uppercase labels, no zebra rows, no 2px ink borders or offset shadows.
+- Academy web look (2026-12-06, the OpsForge logo; design.md): the mark (`components/mark.tsx`, the logo's five
+  paths; `public/favicon.svg`) in the header. Tokens in `web/src/styles/app.css`: dark night navy is `:root` and the
+  default, light is `data-theme="light"` (copied under `prefers-color-scheme: light` for "system": keep both copies
+  equal, `tokens.test.ts` checks them and 4.5:1 contrast for every text colour). Two hues from the logo: `spark`
+  (#21aed5 cyan, `spark-ink` for text, `on-spark` on it: works/act, the primary button, focus, the current place) and
+  `red` (crimson: broken, cut, failed, destructive); `green` passed, `amber` changed live, `easy/medium/hard`. Chakra
+  Petch (`font-display`) for h1/h2 and the wordmark, IBM Plex Sans for UI, Source Serif 4 only for lecture prose,
+  JetBrains Mono only for code. The course cover (`CourseCover`, the logo's rays placed by the id's hash) is the one
+  bold element. Cards are 1px `rule`, no shadow. No tracked uppercase labels, no zebra rows. Graphs are React Flow
+  through `components/flow` (`Flow`, read-only; nodes carry width, height and `handles` so edges draw unmeasured;
+  `test/setup.ts` stubs DOMMatrixReadOnly and offsetWidth/Height for jsdom).
 - Academy web pins: `typescript ~6.0` (TS 7 has no JS API for typescript-eslint), `eslint ^9` (jsx-a11y). The shadcn
   CLI may write a wrong `cn` import: check every `shadcn add`. MSW 3: `onUnhandledFrame`. The API client looks up
   `fetch` per call (MSW). Theme = `data-theme` on `<html>` (none = system); `dark:` utilities follow the same rule.
   A Go test that re-executes itself as a fake CLI sets `GORACE=atexit_sleep_ms=0` (else +1 s per call under -race).
-- Academy web screens (M2, `web/src/features/{shell,home,roadmap,catalog,course,practice,profile,settings,player,
-  lecture,quiz,lab,challenge,editor,terminal,labmap}`): routes `/` (home), `/roadmap`, `/courses`, `/courses/$course`,
-  `/practice`, `/profile`, `/settings`, `/learn/$course/$item` (the player brings its own chrome; the root shell steps
-  aside for `/learn/`; labs and challenges fill the window and fold the course content away). Data the API has no
-  endpoint for yet comes from `web/src/mock/` (one import per screen, replaced by a query when its module lands). Challenges still edit in a placeholder
+- Academy web screens (M2, `web/src/features/{shell,catalog,course,settings,player,lecture,quiz,lab,challenge,editor,
+  terminal,labmap}`): "just courses" since 2026-12-06: no progress, XP, streaks, levels or badges on screen (the API
+  still serves `/progress` and `/badges`); routes `/` (redirects to `/courses`), `/courses`, `/courses/$course`,
+  `/settings`, `/learn/$course/$item` (the player brings its own chrome; the root shell steps
+  aside for `/learn/`; labs and challenges fill the window and fold the course content away). Manifest challenges'
+  runtime data still comes from `web/src/mock/`. Challenges still edit in a placeholder
   (`CodeEditor`). jsdom lays out at 0×0, so react-resizable-panels takes
   any click inside a panel for a divider grab: tests focus inputs directly. The theme is a store (`useTheme`,
   `setTheme`) shared by the header toggle and settings. `pnpm dev`'s proxy sends the platform's Host and Origin. The API client
