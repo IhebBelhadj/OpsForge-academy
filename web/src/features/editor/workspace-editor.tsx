@@ -229,7 +229,7 @@ export function WorkspaceEditor({ workspace, active }: { workspace: string; acti
                   key={p}
                   className={cn(
                     "group flex shrink-0 items-center border-r border-code-rule text-[13px]",
-                    p === shown ? "border-t-2 border-t-ember bg-term-bg text-term-fg" : "text-code-soft",
+                    p === shown ? "border-t-2 border-t-spark bg-term-bg text-term-fg" : "text-code-soft",
                   )}
                 >
                   <button
@@ -312,7 +312,7 @@ export function WorkspaceEditor({ workspace, active }: { workspace: string; acti
           <Switch
             id="editor-vim"
             size="sm"
-            className="data-[state=checked]:bg-ember data-[state=unchecked]:bg-code-rule"
+            className="data-[state=checked]:bg-spark data-[state=unchecked]:bg-code-rule"
             checked={vim}
             onCheckedChange={(on) => {
               setVim(on);

@@ -541,7 +541,7 @@ function StepRow({
         className={cn(
           "relative z-10 grid size-7 shrink-0 place-items-center rounded-full border-2 text-xs font-semibold",
           state === "passed" && "border-green bg-green text-white",
-          state === "current" && "station-current border-ember bg-ember text-white",
+          state === "current" && "station-current border-spark bg-spark text-on-spark",
           state === "waiting" && "border-control bg-surface text-ink-soft",
         )}
       >

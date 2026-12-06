@@ -4,16 +4,16 @@ import { useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 
 export type Theme = "system" | "light" | "dark";
-const order: Theme[] = ["system", "light", "dark"];
+const order: Theme[] = ["dark", "light", "system"];
 const KEY = "opsforge-theme";
 const listeners = new Set<() => void>();
 
 function stored(): Theme {
   try {
     const value = localStorage.getItem(KEY);
-    return value === "light" || value === "dark" ? value : "system";
+    return value === "light" || value === "system" ? value : "dark";
   } catch {
-    return "system";
+    return "dark";
   }
 }
 
@@ -37,7 +37,7 @@ export function setTheme(theme: Theme) {
   for (const l of listeners) l();
 }
 
-/** The theme: follow the system, pinned light, pinned dark ("night shift"). */
+/** The theme: dark ("night shift", the default), pinned light, or the system's. */
 export function useTheme(): Theme {
   return useSyncExternalStore(
     (onChange) => {
@@ -51,7 +51,7 @@ export function useTheme(): Theme {
 /** Cycles the theme from the header. */
 export function ThemeToggle() {
   const theme = useTheme();
-  const next = order[(order.indexOf(theme) + 1) % order.length] ?? "system";
+  const next = order[(order.indexOf(theme) + 1) % order.length] ?? "dark";
   const Icon = { system: Monitor, light: Sun, dark: Moon }[theme];
   return (
     <Button

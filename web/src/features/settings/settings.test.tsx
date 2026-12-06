@@ -15,7 +15,7 @@ describe("settings", () => {
     renderRoute("/settings");
     await user.click(await screen.findByRole("radio", { name: "Night shift" }));
     expect(document.documentElement.dataset.theme).toBe("dark");
-    expect(screen.getByRole("button", { name: "Theme: dark. Switch to system" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Theme: dark. Switch to light" })).toBeInTheDocument();
   });
 
   it("has nothing about progress or XP", async () => {

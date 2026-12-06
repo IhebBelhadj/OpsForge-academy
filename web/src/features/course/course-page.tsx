@@ -82,7 +82,7 @@ function Loaded({ course }: { course: Course }) {
             <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.01em]">{course.title}</h1>
             <p className="mt-3 max-w-[65ch] text-lg text-band-soft">{course.subtitle}</p>
             <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-              <span className="rounded-sm bg-ember-soft px-2 py-0.5 font-medium text-ember-ink">
+              <span className="rounded-sm bg-spark-soft px-2 py-0.5 font-medium text-spark-ink">
                 {levelName[course.level]}
               </span>
               <span className="text-band-soft">

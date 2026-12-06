@@ -1,14 +1,18 @@
-/* OpsForge Academy. A learning product in the family of Udemy and LeetCode: a neutral ground, white surfaces split by
-   faint borders, near-black ink, one grotesk. The chrome holds no colour; the one hue, ember (the forge's), marks the
-   learner's own data: progress, the item you are at, the streak. Status keeps its own pale pairs (green passed, red
-   failed or cut, amber changed live). shadcn's variables are set from these tokens, so borrowed components wear them
-   too (docs/courses/frontend.md "Theming").
+/* OpsForge Academy, in OpsForge's colours. The logo is a V of two lightning bolts, crimson and cyan, and the product
+   is learning distributed systems by breaking them on purpose: one half builds, one half breaks. That split is the
+   whole palette. spark (the cyan) is what works and what you can act on: links, the primary button, focus, the
+   current place, healthy links. red (the logo's crimson) is what is broken: faults, cut links, failed checks,
+   destructive actions. Green stays for passed, amber for changed live; no other hue, no gradients, no shadows.
+   The ground is night navy, dark by default; a light theme keeps the same two hues. shadcn's variables are set from
+   these tokens, so borrowed components wear them too (docs/frontend.md "Theming").
 
    Token names are kept from Phase 10 (paper, enamel, ink, rule, lamp) so the screens read them unchanged:
    paper = the page ground, surface = cards, enamel = a raised or subtle fill, ink = text, rule = borders. */
 
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@fontsource/chakra-petch/600.css";
+@import "@fontsource/chakra-petch/700.css";
 @import "@fontsource/ibm-plex-sans/400.css";
 @import "@fontsource/ibm-plex-sans/500.css";
 @import "@fontsource/ibm-plex-sans/600.css";
@@ -18,54 +22,122 @@
 @import "@fontsource/source-serif-4/400-italic.css";
 @import "@fontsource/jetbrains-mono/400.css";
 
-/* dark: utilities follow the same rule as the tokens: pinned dark, or the system's dark unless pinned light */
+/* dark: utilities follow the tokens: pinned dark, or the system's dark when nothing is pinned (data-theme absent =
+   "system"; the theme store pins dark until the learner chooses) */
 @custom-variant dark {
   &:where([data-theme="dark"], [data-theme="dark"] *) {
     @slot;
   }
   @media (prefers-color-scheme: dark) {
-    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
       @slot;
     }
   }
 }
 
+/* Dark, the base: night navy */
 :root {
-  --paper: #f7f8fa;
+  --paper: #0a1522;
+  --surface: #0f1d2e;
+  --enamel: #16283d;
+  --enamel-deep: #1d3249;
+  --ink: #e6edf5;
+  --ink-soft: #8ea3ba;
+  --rule: #1e3650;
+  --control: #2c4866;
+  --lamp: #0f1d2e;
+  --lamp-off: #2c4866;
+  --spark: #21aed5;
+  --spark-ink: #4fc3e3;
+  --spark-soft: #0f3346;
+  --red: #ef4f74;
+  --red-soft: #3a1a26;
+  --green: #34c27a;
+  --green-soft: #12301f;
+  --amber: #f5b544;
+  --amber-ink: #f5b544;
+  --amber-soft: #33280f;
+  --band: #0f1d2e;
+  --band-ink: #e6edf5;
+  --band-soft: #8ea3ba;
+  --focus: #4fc3e3;
+  --on-spark: #0a1522;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --paper: #f3f6fa;
   --surface: #ffffff;
-  --enamel: #f0f1f4;
-  --enamel-deep: #e5e7eb;
-  --ink: #1c1d1f;
-  --ink-soft: #5c6068;
-  --rule: #e3e5e8;
-  --control: #d1d5db;
+  --enamel: #e8eef5;
+  --enamel-deep: #dbe3ed;
+  --ink: #0b1726;
+  --ink-soft: #4b5e73;
+  --rule: #d6dee8;
+  --control: #b9c6d4;
   --lamp: #ffffff;
-  --lamp-off: #c9ccd1;
-  --ember: #e8590c;
-  --ember-ink: #c2410c;
-  --ember-soft: #fff1e8;
-  --amber: #d98a04;
-  --amber-ink: #a35a00;
-  --red: #c4242a;
-  --green: #1e8a4f;
+  --lamp-off: #b9c6d4;
+  --spark: #21aed5;
+  --spark-ink: #0a7499;
+  --spark-soft: #e2f5fb;
+  --red: #c81d45;
+  --red-soft: #fde8ee;
+  --green: #1a7f4b;
   --green-soft: #e3f6ea;
-  --red-soft: #ffedea;
-  --amber-soft: #fff6e0;
-  --easy: #12806a;
-  --medium: #a35a00;
-  --hard: #c4242a;
-  --band: #1c1d1f;
+  --amber: #9a5a00;
+  --amber-ink: #9a5a00;
+  --amber-soft: #fff4dc;
+  --band: #0b1726;
   --band-ink: #ffffff;
-  --band-soft: #c9cbd0;
-  --term-bg: #1b1c1e;
-  --term-fg: #e6e7e9;
-  /* The code editor's chrome (explorer, tabs, status bar): dark in both themes, from the terminal's colours */
+  --band-soft: #a9b8c8;
+  --focus: #0a7499;
+  --on-spark: #0a1522;
+  color-scheme: light;
+}
+
+/* "System" on a light desktop: the same values as pinned light (tokens.test.ts keeps them equal) */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --paper: #f3f6fa;
+    --surface: #ffffff;
+    --enamel: #e8eef5;
+    --enamel-deep: #dbe3ed;
+    --ink: #0b1726;
+    --ink-soft: #4b5e73;
+    --rule: #d6dee8;
+    --control: #b9c6d4;
+    --lamp: #ffffff;
+    --lamp-off: #b9c6d4;
+    --spark: #21aed5;
+    --spark-ink: #0a7499;
+    --spark-soft: #e2f5fb;
+    --red: #c81d45;
+    --red-soft: #fde8ee;
+    --green: #1a7f4b;
+    --green-soft: #e3f6ea;
+    --amber: #9a5a00;
+    --amber-ink: #9a5a00;
+    --amber-soft: #fff4dc;
+    --band: #0b1726;
+    --band-ink: #ffffff;
+    --band-soft: #a9b8c8;
+    --focus: #0a7499;
+    --on-spark: #0a1522;
+    color-scheme: light;
+  }
+}
+
+/* Roles that read the tokens above, the same in both themes */
+:root {
+  --easy: var(--green);
+  --medium: var(--amber);
+  --hard: var(--red);
+  /* The terminal and the code editor's chrome: night navy in both themes */
+  --term-bg: #07101a;
+  --term-fg: #dbe4ee;
   --code-side: color-mix(in oklab, var(--term-bg), white 5%);
   --code-hover: color-mix(in oklab, var(--term-bg), white 10%);
   --code-rule: color-mix(in oklab, var(--term-bg), white 13%);
   --code-soft: color-mix(in oklab, var(--term-fg), var(--term-bg) 38%);
-  --focus: #1d5fbf;
-  color-scheme: light;
 
   /* shadcn/ui */
   --background: var(--paper);
@@ -74,8 +146,8 @@
   --card-foreground: var(--ink);
   --popover: var(--surface);
   --popover-foreground: var(--ink);
-  --primary: var(--ink);
-  --primary-foreground: var(--surface);
+  --primary: var(--spark);
+  --primary-foreground: var(--on-spark);
   --secondary: var(--enamel);
   --secondary-foreground: var(--ink);
   --muted: var(--enamel);
@@ -86,91 +158,24 @@
   --border: var(--rule);
   --input: var(--control);
   --ring: var(--focus);
-  --chart-1: var(--ember);
-  --chart-2: var(--ink);
-  --chart-3: var(--lamp-off);
-  --chart-4: var(--green);
+  --chart-1: var(--spark);
+  --chart-2: var(--red);
+  --chart-3: var(--green);
+  --chart-4: var(--amber);
   --chart-5: var(--ink-soft);
-  --radius: 0.5rem;
+  --radius: 0.375rem;
   --sidebar: var(--surface);
   --sidebar-foreground: var(--ink);
-  --sidebar-primary: var(--ink);
-  --sidebar-primary-foreground: var(--surface);
+  --sidebar-primary: var(--spark);
+  --sidebar-primary-foreground: var(--on-spark);
   --sidebar-accent: var(--enamel);
   --sidebar-accent-foreground: var(--ink);
   --sidebar-border: var(--rule);
   --sidebar-ring: var(--focus);
 }
 
-/* Dark (LeetCode's night): true neutrals, elevation by lightness; the system's dark unless pinned light,
-   data-theme="dark" pins it */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --paper: #1a1a1a;
-    --surface: #262626;
-    --enamel: #303030;
-    --enamel-deep: #3a3a3a;
-    --ink: #eff1f6;
-    --ink-soft: #a9adb5;
-    --rule: #353535;
-    --control: #4a4a4a;
-    --lamp: #262626;
-    --lamp-off: #4d4d4d;
-    --ember: #ff7a33;
-    --ember-ink: #ff8f52;
-    --ember-soft: #3a2a20;
-    --amber: #f5a524;
-    --amber-ink: #f5b544;
-    --red: #f0636a;
-    --green: #2fb36c;
-    --green-soft: #1d2f24;
-    --red-soft: #3a2224;
-    --amber-soft: #352c1b;
-    --easy: #2cbb9c;
-    --medium: #f5b544;
-    --hard: #f0636a;
-    --band: #262626;
-    --band-ink: #eff1f6;
-    --band-soft: #a9adb5;
-    --term-bg: #111111;
-    --focus: #7fb0ff;
-    color-scheme: dark;
-  }
-}
-
-:root[data-theme="dark"] {
-  --paper: #1a1a1a;
-  --surface: #262626;
-  --enamel: #303030;
-  --enamel-deep: #3a3a3a;
-  --ink: #eff1f6;
-  --ink-soft: #a9adb5;
-  --rule: #353535;
-  --control: #4a4a4a;
-  --lamp: #262626;
-  --lamp-off: #4d4d4d;
-  --ember: #ff7a33;
-  --ember-ink: #ff8f52;
-  --ember-soft: #3a2a20;
-  --amber: #f5a524;
-  --amber-ink: #f5b544;
-  --red: #f0636a;
-  --green: #2fb36c;
-  --green-soft: #1d2f24;
-  --red-soft: #3a2224;
-  --amber-soft: #352c1b;
-  --easy: #2cbb9c;
-  --medium: #f5b544;
-  --hard: #f0636a;
-  --band: #262626;
-  --band-ink: #eff1f6;
-  --band-soft: #a9adb5;
-  --term-bg: #111111;
-  --focus: #7fb0ff;
-  color-scheme: dark;
-}
-
 @theme inline {
+  --font-display: "Chakra Petch", "IBM Plex Sans", sans-serif;
   --font-sans: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
   --font-serif: "Source Serif 4", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
@@ -185,9 +190,10 @@
   --color-control: var(--control);
   --color-lamp: var(--lamp);
   --color-lamp-off: var(--lamp-off);
-  --color-ember: var(--ember);
-  --color-ember-ink: var(--ember-ink);
-  --color-ember-soft: var(--ember-soft);
+  --color-spark: var(--spark);
+  --color-spark-ink: var(--spark-ink);
+  --color-spark-soft: var(--spark-soft);
+  --color-on-spark: var(--on-spark);
   --color-amber: var(--amber);
   --color-amber-ink: var(--amber-ink);
   --color-amber-soft: var(--amber-soft);
@@ -260,6 +266,11 @@
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
+  /* Page and section headings in Chakra Petch: its cut corners are the bolts' cut edges */
+  h1,
+  h2 {
+    font-family: var(--font-display);
+  }
 }
 
 /* Lecture text (design.md §3): serif, at most 70 characters a line; UI elements inside (alerts, tables, code)
@@ -313,20 +324,20 @@
   background: transparent !important;
 }
 .code-shiki span {
-  color: var(--shiki-light);
-}
-:root[data-theme="dark"] .code-shiki span {
   color: var(--shiki-dark);
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .code-shiki span {
-    color: var(--shiki-dark);
+:root[data-theme="light"] .code-shiki span {
+  color: var(--shiki-light);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .code-shiki span {
+    color: var(--shiki-light);
   }
 }
 
-/* The item you are at carries a soft ember ring (no animation: app screens perform no entrances) */
+/* The item you are at carries a soft spark ring (no animation: app screens perform no entrances) */
 .station-current {
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ember) 22%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--spark) 22%, transparent);
 }
 
 @keyframes terminal-blink {
