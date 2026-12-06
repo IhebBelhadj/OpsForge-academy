@@ -14,7 +14,7 @@ const buttonVariants = cva(
         outline: "border border-control bg-surface hover:bg-enamel",
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost: "hover:bg-enamel hover:text-ink",
-        link: "text-primary underline-offset-4 hover:underline",
+        link: "text-spark-ink underline-offset-4 hover:underline",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",

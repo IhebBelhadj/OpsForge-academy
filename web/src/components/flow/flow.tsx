@@ -58,6 +58,7 @@ export function Flow({
     <figure role="group" aria-label={label} className={cn("flex flex-col", className)}>
       <div
         ref={box}
+        aria-hidden="true"
         className="of-flow aspect-[600/340] w-full overflow-hidden rounded-md border border-rule bg-enamel"
       >
         <ReactFlowProvider>
@@ -81,6 +82,7 @@ export function Flow({
             zoomOnDoubleClick={false}
             preventScrolling={false}
             disableKeyboardA11y
+            proOptions={{ hideAttribution: true }}
           >
             <Refit box={box} />
           </ReactFlow>

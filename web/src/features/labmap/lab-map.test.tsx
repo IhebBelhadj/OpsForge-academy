@@ -32,4 +32,11 @@ describe("the lab map", () => {
     expect(container.querySelector(".react-flow__node.draggable")).toBeNull();
     expect(container.querySelector(".react-flow__pane.draggable")).toBeNull();
   });
+
+  it("has no tab stop or link inside the drawing, which screen readers skip for the list", () => {
+    const { container } = render(<LabMap state={labStateFixture} />);
+    const drawing = container.querySelector(".of-flow");
+    expect(drawing).toHaveAttribute("aria-hidden", "true");
+    expect(drawing?.querySelectorAll("a, button, [tabindex]")).toHaveLength(0);
+  });
 });
