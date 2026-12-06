@@ -154,8 +154,9 @@ the history re-imported, the six labs passed again on it. **Next:** M2 (the cour
   (#21aed5 cyan, `spark-ink` for text, `on-spark` on it: works/act, the primary button, focus, the current place) and
   `red` (crimson: broken, cut, failed, destructive); `green` passed, `amber` changed live, `easy/medium/hard`. Chakra
   Petch (`font-display`) for h1/h2 and the wordmark, IBM Plex Sans for UI, Source Serif 4 only for lecture prose,
-  JetBrains Mono only for code. The course cover (`CourseCover`, the logo's rays placed by the id's hash) is the one
-  bold element. Cards are 1px `rule`, no shadow. No tracked uppercase labels, no zebra rows. Graphs are React Flow
+  JetBrains Mono only for code. The course cover (`CourseCover`) is the one bold element: a poster per course
+  (`catalog/posters.tsx`, by course id: a new course needs its scene there), else the logo's rays placed by the id's
+  hash. Cards are 1px `rule`, no shadow. No tracked uppercase labels, no zebra rows. Graphs are React Flow
   through `components/flow` (`Flow`, read-only; nodes carry width, height and `handles` so edges draw unmeasured;
   `test/setup.ts` stubs DOMMatrixReadOnly and offsetWidth/Height for jsdom).
 - Academy web pins: `typescript ~6.0` (TS 7 has no JS API for typescript-eslint), `eslint ^9` (jsx-a11y). The shadcn

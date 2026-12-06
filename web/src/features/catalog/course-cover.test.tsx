@@ -24,7 +24,25 @@ describe("a course's cover", () => {
   });
 
   it("is decorative: the card's heading names the course", () => {
-    const { container } = render(<CourseCover id="k8s-intro" />);
-    expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    for (const id of ["k8s-intro", "kubernetes-fundamentals", "cloud-networking-basics", "algorithms"]) {
+      const { container, unmount } = render(<CourseCover id={id} />);
+      expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+      expect(container.querySelector("a, button, [tabindex]")).toBeNull();
+      unmount();
+    }
+  });
+
+  it("draws a poster of what the course is about, and the logo's rays for any other course", () => {
+    const poster = (id: string) => {
+      const { container, unmount } = render(<CourseCover id={id} />);
+      const name = container.firstElementChild?.getAttribute("data-poster");
+      unmount();
+      return name;
+    };
+    expect(poster("kubernetes-fundamentals")).toBe("cluster");
+    expect(poster("cloud-networking-basics")).toBe("network");
+    expect(poster("algorithms")).toBe("brackets");
+    expect(poster("k8s-intro")).toBe("rays");
+    expect(poster("a-course-added-later")).toBe("rays");
   });
 });

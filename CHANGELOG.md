@@ -9,7 +9,8 @@ OpsForge range it supports (its API contract: `academy/contract/PINNED`). Histor
 - **The OpsForge look, just courses (2026-12-06, web only):** the OpsForge logo (a V of two lightning bolts, traced
   to SVG from the portfolio) is the header mark and the favicon, and its two hues are the palette: spark cyan for
   what works and what you can act on, crimson for what breaks; night navy, dark by default (light and system
-  remain), Chakra Petch headings. Course covers draw the logo's rays per course. The site is its courses: home,
+  remain), Chakra Petch headings. Course covers are posters of what each course is about (a cluster losing a region, a
+  link cut and routed around, brackets matched by a stack), the logo's rays for any other course. The site is its courses: home,
   roadmap, practice and profile are gone (`/` goes to `/courses`), and no XP, streak, level, badge or progress is
   shown; the API still records them (`/progress`, `/badges` unchanged). The lab map is React Flow (`@xyflow/react`
   13, read-only, refits on resize, a link list for screen readers) and every future graph goes through the same

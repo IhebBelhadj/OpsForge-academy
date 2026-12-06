@@ -1,5 +1,7 @@
 import { cn } from "@/lib/utils";
 
+import { posters } from "./posters";
+
 const W = 320;
 const H = 180;
 /** FNV-1a of a course id: the seed of its cover. */
@@ -46,30 +48,40 @@ const rows = [
   { y: 128, width: 10, gap: 42 },
 ];
 
-/** A course's cover (design.md §1): the OpsForge logo's rays drawn again for this course, crimson from the left (what
- * breaks), cyan from the right (what works), meeting at a point of its own with the logo's pale spark between them.
- * Decorative: the card's heading names the course. */
-export function CourseCover({ id, className }: { id: string; className?: string }) {
+/** The logo's rays drawn again for a course: crimson from the left (what breaks), cyan from the right (what works),
+ * meeting at a point of its own with the logo's pale spark between them. */
+function Rays({ id }: { id: string }) {
   const fx = focus(id);
   const fy = rise(id);
   return (
-    <div className={cn("relative overflow-hidden bg-band", className)}>
+    <>
+      {rows.map((r, i) => (
+        <polygon
+          key={`l${String(r.y)}`}
+          points={ray(0, r.y * (fy / 150), r.width, fx, fy, r.gap)}
+          fill={i % 2 ? "#e44e71" : "#d5214b"}
+        />
+      ))}
+      {rows.map((r, i) => (
+        <polygon
+          key={`r${String(r.y)}`}
+          points={ray(W, r.y * (fy / 150), r.width, fx, fy, r.gap)}
+          fill={i % 2 ? "#4fc3e3" : "#21aed5"}
+        />
+      ))}
+      <path fill="#f6cfff" d={`M${String(fx)} ${String(fy - 12)}l-7 14h14z`} />
+    </>
+  );
+}
+
+/** A course's cover (design.md §1): its poster (posters.tsx), a scene of what the course is about, or the logo's rays
+ * for a course without one. Decorative: the card's heading names the course. */
+export function CourseCover({ id, className }: { id: string; className?: string }) {
+  const poster = posters[id];
+  return (
+    <div data-poster={poster?.name ?? "rays"} className={cn("relative overflow-hidden bg-band", className)}>
       <svg viewBox={`0 0 ${String(W)} ${String(H)}`} className="block h-auto w-full" aria-hidden focusable="false">
-        {rows.map((r, i) => (
-          <polygon
-            key={`l${String(r.y)}`}
-            points={ray(0, r.y * (fy / 150), r.width, fx, fy, r.gap)}
-            fill={i % 2 ? "#e44e71" : "#d5214b"}
-          />
-        ))}
-        {rows.map((r, i) => (
-          <polygon
-            key={`r${String(r.y)}`}
-            points={ray(W, r.y * (fy / 150), r.width, fx, fy, r.gap)}
-            fill={i % 2 ? "#4fc3e3" : "#21aed5"}
-          />
-        ))}
-        <path fill="#f6cfff" d={`M${String(fx)} ${String(fy - 12)}l-7 14h14z`} />
+        {poster ? <poster.Scene /> : <Rays id={id} />}
       </svg>
     </div>
   );

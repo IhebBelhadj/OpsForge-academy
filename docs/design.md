@@ -70,9 +70,13 @@ The sketch below is the M1 plan; since 2026-12-06 there is no "Continue learning
 ```
 
 - Card: cover, title, one-line subtitle, counts and total time, level.
-- The cover (`CourseCover`) is generated, not stock art: the logo's rays, crimson from the left and cyan from the
-  right, meeting at a point placed by the course id's hash (`focus`, `rise`), so each course has its own. Same
-  component on the course page.
+- The cover (`CourseCover`) is a poster of what the course is about, drawn in SVG (`catalog/posters.tsx`, keyed by
+  course id), each scene the course's climax in the logo's colours (cyan works, crimson breaks, the pale spark is
+  new): Kubernetes, three regions as isometric slabs with region c lost and its pods placed again on a and b; cloud
+  networking, three sites on the planet's curve with ping ripples, the direct link cut and traffic on the detour;
+  algorithms, `{[()]}` in Chakra Petch matched like a stack, the last closer wrong, over sorted bars. Posters stay
+  dark (the `band`) in both themes. A course without one gets the logo's rays meeting at a point placed by its id's
+  hash (`focus`, `rise`). Same component on the course page.
 - Filters: level, and "Runs on this lab" (hides courses whose `layout`/`needs` the running topology can't meet,
   e.g. multi-cluster sections).
 - A course that needs another first shows "After Kubernetes Fundamentals" instead of a lock icon.
