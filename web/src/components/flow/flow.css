@@ -1,0 +1,20 @@
+/* React Flow's own layout rules, then its variables set from the tokens (app.css), so every diagram follows the
+   theme without a colour mode of its own */
+@import "@xyflow/react/dist/base.css";
+
+.of-flow .react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke: var(--control);
+  --xy-node-border-radius: 0.375rem;
+  --xy-attribution-background-color: transparent;
+  font-family: var(--font-sans);
+}
+.of-flow .react-flow__attribution a {
+  color: var(--ink-soft);
+  font-size: 10px;
+}
+/* Read-only: no hand cursor over a canvas that does not move */
+.of-flow .react-flow__pane,
+.of-flow .react-flow__node {
+  cursor: default;
+}

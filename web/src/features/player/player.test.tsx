@@ -226,11 +226,10 @@ describe("the course player", () => {
     act(() => {
       tab.focus();
     });
-    const map = await screen.findByRole("img", { name: /Lab map/ });
-    expect(map).toHaveAccessibleName(
-      "Lab map: link a-b as configured, 40 ms; link a-c cut, 120 ms; link b-c changed live, 200 ms",
-    );
-    expect(screen.getByText("c-w1 (Stopped)")).toBeInTheDocument();
+    await screen.findByRole("group", { name: /^Lab map/ });
+    const links = screen.getByRole("list", { name: "Links" });
+    expect(within(links).getByText("a-c: cut, 120 ms")).toBeInTheDocument();
+    expect(await screen.findByText("c-w1 (Stopped)")).toBeInTheDocument();
     expect(screen.queryByText("a-gw")).not.toBeInTheDocument();
   });
 
