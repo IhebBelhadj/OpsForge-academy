@@ -28,4 +28,11 @@ describe("the shell", () => {
     ).toEqual(["Courses"]);
     expect(within(banner).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
   });
+
+  it("names the site with the mark, linking to the courses, and keeps the lamp in the footer", async () => {
+    renderRoute("/courses");
+    const banner = await screen.findByRole("banner");
+    expect(within(banner).getByRole("link", { name: "OpsForge Academy" })).toHaveAttribute("href", "/courses");
+    expect(screen.getByRole("status")).toBeInTheDocument();
+  });
 });

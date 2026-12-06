@@ -31,7 +31,7 @@ function Shell() {
       <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 md:py-10">
         <Outlet />
       </main>
-      <footer className="border-t border-rule bg-surface">
+      <footer className="border-t border-rule bg-paper">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <StatusLamp />
           <span className="text-sm text-ink-soft">127.0.0.1 only</span>
