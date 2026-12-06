@@ -254,8 +254,8 @@ After submit:
 └───────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- LeetCode's layout one-to-one: left tabs **Description** (statement, constraints, examples), **Solution** (locked
-  until accepted; then the reference manifest and an explanation, with a Monaco diff against yours), **Submissions**
+- LeetCode's layout one-to-one: left tabs **Description** (statement, constraints, examples), **Solution** (open
+  at any time, since 2026-12-06: the reference solution and an explanation, with a Monaco diff against yours), **Submissions**
   (history with verdict and time); right: editor with file tabs and language label, below it a console with **Test
   cases** and **Result**.
 - **Run** = schema validation (monaco-yaml markers) + `kubectl apply --dry-run=server` (admission, defaults, quota)

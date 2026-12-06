@@ -26,8 +26,6 @@ func challengeProblem(err error) Problem {
 	case errors.Is(err, challenge.ErrNotACodeChallenge):
 		return problem(http.StatusConflict, "/problems/not-a-code-challenge", "Not a coding challenge",
 			"this item is not a coding challenge")
-	case errors.Is(err, challenge.ErrSolutionLocked):
-		return problem(http.StatusConflict, "/problems/solution-locked", "The solution is locked", err.Error())
 	case errors.Is(err, challenge.ErrBusy):
 		return problem(http.StatusConflict, "/problems/lab-busy", "The lab is busy",
 			"the lab is running other work (a lab you have open runs alone); try again when it ends")
@@ -131,7 +129,7 @@ func (s *server) ListSubmissions(ctx context.Context, req ListSubmissionsRequest
 	return out, nil
 }
 
-// GetSolution is a challenge's reference solution, once the learner solved it.
+// GetSolution is a challenge's reference solution, open at any time.
 func (s *server) GetSolution(ctx context.Context, req GetSolutionRequestObject) (GetSolutionResponseObject, error) {
 	user, err := userID(ctx)
 	if err != nil {

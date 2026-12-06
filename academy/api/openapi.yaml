@@ -353,7 +353,7 @@ paths:
     get:
       operationId: getSolution
       summary: A coding challenge's reference solution
-      description: Per language, once the learner has an accepted submission.
+      description: Per language, open at any time (no accepted submission needed).
       tags: [challenges]
       responses:
         "200":
@@ -364,9 +364,7 @@ paths:
         "401": { $ref: "#/components/responses/NoSession" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: >-
-            The item is not a coding challenge (/problems/not-a-code-challenge), or no submission is accepted yet
-            (/problems/solution-locked).
+          description: The item is not a coding challenge (/problems/not-a-code-challenge).
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }

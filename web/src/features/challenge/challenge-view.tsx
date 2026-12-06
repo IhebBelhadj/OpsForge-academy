@@ -1,4 +1,4 @@
-import { Check, Loader2, Lock, Play, RotateCcw, Send, X } from "lucide-react";
+import { Check, Loader2, Play, RotateCcw, Send, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import type { Item } from "@/api/client";
@@ -60,7 +60,6 @@ function ManifestChallengeView({ item, number, next }: { item: Item; number: str
   if (!c) return null;
   const challenge: Challenge = c;
   const dirty = new Set(challenge.files.filter((f) => files[f] !== challenge.starter[f]));
-  const accepted = history.some((h) => h.verdict === "Accepted");
 
   function act(kind: "run" | "submit") {
     setBusy(kind);
@@ -99,7 +98,7 @@ function ManifestChallengeView({ item, number, next }: { item: Item; number: str
           Description
         </TabsTrigger>
         <TabsTrigger value="solution" className="flex-none">
-          {accepted ? null : <Lock aria-hidden />} Solution
+          Solution
         </TabsTrigger>
         <TabsTrigger value="submissions" className="flex-none">
           Submissions ({history.length})
@@ -130,17 +129,7 @@ function ManifestChallengeView({ item, number, next }: { item: Item; number: str
         </ul>
       </TabsContent>
       <TabsContent value="solution" className="min-h-0 overflow-auto p-5 sm:p-6">
-        {accepted ? (
-          <p>The reference manifest and why it works, with a diff against yours.</p>
-        ) : (
-          <div className="grid place-items-center gap-3 rounded-md border border-dashed border-control p-8 text-center">
-            <Lock aria-hidden className="size-6 text-ink-soft" />
-            <p className="font-semibold">Opens once your submission is accepted</p>
-            <p className="max-w-[40ch] text-sm text-ink-soft">
-              Then you can compare the reference manifest with yours, line by line.
-            </p>
-          </div>
-        )}
+        <p>The reference manifest and why it works, with a diff against yours.</p>
       </TabsContent>
       <TabsContent value="submissions" className="min-h-0 overflow-auto">
         <table className="w-full text-sm">

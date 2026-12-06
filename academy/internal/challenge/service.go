@@ -224,26 +224,18 @@ func (s *Service) Submissions(ctx context.Context, user int64, course, item stri
 	return s.repo.Submissions(ctx, user, course, item)
 }
 
-// Solution is the reference solution per language, once user has an accepted submission.
-func (s *Service) Solution(ctx context.Context, user int64, course, item string) (map[string]string, error) {
+// Solution is the reference solution per language, open to every learner at any time (no accepted submission
+// needed).
+func (s *Service) Solution(ctx context.Context, _ int64, course, item string) (map[string]string, error) {
 	_, d, err := s.def(ctx, course, item)
 	if err != nil {
 		return nil, err
 	}
-	subs, err := s.repo.Submissions(ctx, user, course, item)
-	if err != nil {
-		return nil, err
+	out := map[string]string{}
+	for _, name := range d.Languages {
+		out[name] = d.Solution[Languages[name].File]
 	}
-	for _, sub := range subs {
-		if sub.Verdict == Accepted {
-			out := map[string]string{}
-			for _, name := range d.Languages {
-				out[name] = d.Solution[Languages[name].File]
-			}
-			return out, nil
-		}
-	}
-	return nil, ErrSolutionLocked
+	return out, nil
 }
 
 // Accepted are user's accepted submissions, oldest first (completions and XP).

@@ -333,7 +333,7 @@ export interface paths {
         };
         /**
          * A coding challenge's reference solution
-         * @description Per language, once the learner has an accepted submission.
+         * @description Per language, open at any time (no accepted submission needed).
          */
         get: operations["getSolution"];
         put?: never;
@@ -2082,7 +2082,7 @@ export interface operations {
             };
             401: components["responses"]["NoSession"];
             404: components["responses"]["NotFound"];
-            /** @description The item is not a coding challenge (/problems/not-a-code-challenge), or no submission is accepted yet (/problems/solution-locked). */
+            /** @description The item is not a coding challenge (/problems/not-a-code-challenge). */
             409: {
                 headers: {
                     [name: string]: unknown;

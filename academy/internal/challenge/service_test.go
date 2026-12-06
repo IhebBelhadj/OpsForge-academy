@@ -210,8 +210,8 @@ func TestSubmissionsAreRecordedAndTheFirstAcceptedEarnsTheXP(t *testing.T) {
 		*o.Submission != 1 {
 		t.Fatalf("%+v", o)
 	}
-	if _, err := w.svc.Solution(ctx, 1, "dsa", "two-sum"); !errors.Is(err, challenge.ErrSolutionLocked) {
-		t.Fatal(err)
+	if sol, err := w.svc.Solution(ctx, 1, "dsa", "two-sum"); err != nil || sol["python"] != "py" {
+		t.Fatalf("open before any accepted submission: %v %v", sol, err)
 	}
 	op, _ = w.svc.Submit(ctx, 1, "dsa", "two-sum", "python", "right")
 	if o := outcome(t, op); o.Verdict != challenge.Accepted || o.XP != 50 {
