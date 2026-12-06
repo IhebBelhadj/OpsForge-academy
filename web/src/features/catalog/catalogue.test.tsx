@@ -13,6 +13,7 @@ describe("the catalogue", () => {
     const card = link.closest("li") as HTMLElement;
     expect(within(card).getByText("Beginner")).toBeInTheDocument();
     expect(within(card).getByText("1 section, 1 lecture, 1 quiz, 1 lab, 1 challenge · 33 min")).toBeInTheDocument();
+    expect(within(card).queryByText(/progress|%|completed/i)).toBeNull();
   });
 
   it("filters by level", async () => {

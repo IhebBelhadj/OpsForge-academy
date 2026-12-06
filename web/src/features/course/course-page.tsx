@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CourseArt } from "@/features/catalog";
+import { CourseCover } from "@/features/catalog";
 import { Markdown } from "@/features/lecture";
 import { placed, typeName } from "@/lib/course";
 import { count, duration, levelName } from "@/lib/format";
@@ -79,7 +79,7 @@ function Loaded({ course }: { course: Course }) {
 
         <div className="mt-4 grid gap-8 lg:grid-cols-[1fr_20rem]">
           <div className="min-w-0">
-            <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.01em]">{course.title}</h1>
+            <h1 className="text-[2rem] leading-tight font-bold">{course.title}</h1>
             <p className="mt-3 max-w-[65ch] text-lg text-band-soft">{course.subtitle}</p>
             <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <span className="rounded-sm bg-spark-soft px-2 py-0.5 font-medium text-spark-ink">
@@ -93,7 +93,7 @@ function Loaded({ course }: { course: Course }) {
 
           <aside aria-label="Start" className="relative z-10 text-ink lg:-mb-64 lg:self-start">
             <div className="overflow-hidden rounded-lg border border-rule bg-surface">
-              <CourseArt sections={course.section_count} className="h-auto w-full" />
+              <CourseCover id={course.id} />
               <div className="space-y-3 p-4">
                 {first ? (
                   <Button asChild size="lg" className="w-full">

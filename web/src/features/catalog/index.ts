@@ -1,2 +1,2 @@
 export { Catalogue } from "./catalogue";
-export { CourseArt } from "./course-art";
+export { CourseCover } from "./course-cover";
