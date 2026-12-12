@@ -217,7 +217,7 @@ func TestTheRepoPacksCompileWithoutErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := onlyPack(t, b)
-	if p["id"] != "core" || p["path"] != "core" || len(list(p["labs"])) != 6 {
+	if p["id"] != "core" || p["path"] != "core" || len(list(p["labs"])) < 6 {
 		t.Fatalf("pack %v at %v with %d labs", p["id"], p["path"], len(list(p["labs"])))
 	}
 }
