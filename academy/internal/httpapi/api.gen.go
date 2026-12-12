@@ -592,8 +592,8 @@ type ChallengeView struct {
 	// Hints How many hints there are
 	Hints int `json:"hints"`
 
-	// HintsOpened How many the learner opened (openChallengeHint)
-	HintsOpened int     `json:"hints_opened"`
+	// HintsOpened The hints the learner opened (openChallengeHint), in order; Markdown
+	HintsOpened Strings `json:"hints_opened"`
 	Needs       Strings `json:"needs"`
 
 	// Provided Files the challenge brings (applied by the grader before the learner's), shown read-only

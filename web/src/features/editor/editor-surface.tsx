@@ -46,6 +46,8 @@ export interface EditorSurfaceProps {
   /** Ctrl+S, or :w in Vim. */
   onSave: () => void;
   onCursor?: (at: { line: number; column: number; language: string }) => void;
+  /** The file is shown, not edited (a challenge's provided files). */
+  readOnly?: boolean;
   className?: string;
 }
 
@@ -59,6 +61,7 @@ export function EditorSurface({
   onEdit,
   onSave,
   onCursor,
+  readOnly = false,
   className,
 }: EditorSurfaceProps) {
   const host = useRef<HTMLDivElement>(null);
@@ -169,6 +172,10 @@ export function EditorSurface({
     if (!model || model.getValue() === text) return;
     model.pushEditOperations([], [{ range: model.getFullModelRange(), text }], () => null);
   }, [editor, path, text]);
+
+  useEffect(() => {
+    editor?.updateOptions({ readOnly });
+  }, [editor, readOnly]);
 
   // Drop the models of files no longer open
   useEffect(() => {

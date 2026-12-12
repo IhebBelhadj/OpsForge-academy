@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/catalog"
@@ -310,12 +311,17 @@ func (s *Service) OpenHint(ctx context.Context, user int64, course, item string)
 	return n, d.Hints[n], nil
 }
 
-// HintsOpened is how many hints of a challenge user opened.
-func (s *Service) HintsOpened(ctx context.Context, user int64, course, item string) (int, error) {
-	if _, _, err := s.anyDef(ctx, course, item); err != nil {
-		return 0, err
+// HintsOpened are the hints of a challenge user opened, in order (the texts: opened, they are earned).
+func (s *Service) HintsOpened(ctx context.Context, user int64, course, item string) ([]string, error) {
+	_, d, err := s.anyDef(ctx, course, item)
+	if err != nil {
+		return nil, err
 	}
-	return s.repo.Hints(ctx, user, course, item)
+	n, err := s.repo.Hints(ctx, user, course, item)
+	if err != nil {
+		return nil, err
+	}
+	return slices.Clone(d.Hints[:min(n, len(d.Hints))]), nil
 }
 
 // DefaultHintPenalty is the fraction of XP a hint costs when the pack names none (labsession's default).

@@ -1022,8 +1022,8 @@ export interface components {
             tests: components["schemas"]["Strings"];
             /** @description How many hints there are */
             hints: number;
-            /** @description How many the learner opened (openChallengeHint) */
-            hints_opened: number;
+            /** @description The hints the learner opened (openChallengeHint), in order; Markdown */
+            hints_opened: components["schemas"]["Strings"];
             code?: components["schemas"]["CodeChallengeView"];
         };
         /** @description A coding challenge (absent for a manifest one): the function to write (named per language: two_sum, twoSum, TwoSum), its languages (starter has solution.py, solution.js, solution.go for those), the examples (the sample cases, with their answers) and how many cases a submission is judged on. */

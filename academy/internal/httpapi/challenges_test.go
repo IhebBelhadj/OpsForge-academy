@@ -208,7 +208,7 @@ func TestAManifestChallengeIsShownWithItsProvidedFiles(t *testing.T) {
 	rec := get(t, b, "/api/v1/courses/k8s-intro/items/find-me", "/api/v1/courses/{course}/items/{item}")
 	c := decode[httpapi.Item](t, rec.Body.Bytes()).Challenge
 	if rec.Code != 200 || c == nil || c.Code != nil || !strings.Contains(c.Provided["web.yaml"], "kind: Deployment") ||
-		c.Starter["svc.yaml"] == "" || c.HintsOpened != 0 || c.Hints != 1 {
+		c.Starter["svc.yaml"] == "" || len(c.HintsOpened) != 0 || c.Hints != 1 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	if strings.Contains(rec.Body.String(), "apply -f web.yaml") || strings.Contains(rec.Body.String(), "endpointslices") {
@@ -302,7 +302,7 @@ func TestChallengeHints(t *testing.T) {
 		}
 	}
 	rec = get(t, b, firstPod, "/api/v1/courses/{course}/items/{item}")
-	if c := decode[httpapi.Item](t, rec.Body.Bytes()).Challenge; c.HintsOpened != 1 {
+	if c := decode[httpapi.Item](t, rec.Body.Bytes()).Challenge; len(c.HintsOpened) != 1 || c.HintsOpened[0] != "The kind is Pod." {
 		t.Fatalf("%s", rec.Body)
 	}
 	cluster(w, 0, "", false)

@@ -520,8 +520,9 @@ func TestHintsReduceXP(t *testing.T) {
 	if _, _, err := w.svc.OpenHint(ctx, 1, "dsa", "pods"); !errors.Is(err, challenge.ErrNoMoreHints) {
 		t.Fatal(err)
 	}
-	if n, err := w.svc.HintsOpened(ctx, 1, "dsa", "pods"); err != nil || n != 2 {
-		t.Fatalf("%d %v", n, err)
+	if got, err := w.svc.HintsOpened(ctx, 1, "dsa", "pods"); err != nil ||
+		!slices.Equal(got, []string{"look at the kind", "look at the name"}) {
+		t.Fatalf("%q %v", got, err)
 	}
 	cluster(w, 0, "", true)
 	op, _ := w.svc.SubmitFiles(ctx, 1, "dsa", "pods", podFiles)

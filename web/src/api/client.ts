@@ -291,6 +291,29 @@ export const actions = {
     });
     return data ?? fail(error);
   },
+  /** Checks a manifest challenge's files with a server dry run each (202; nothing is recorded). */
+  runManifest: async ({ course, item, files }: { course: string; item: string; files: Record<string, string> }) => {
+    const { data, error } = await api.POST("/api/v1/courses/{course}/items/{item}/runs", {
+      params: { path: { course, item } },
+      body: { files },
+    });
+    return data ?? fail(error);
+  },
+  /** Submits a manifest challenge's files: applied, waited for, tested and recorded (202). */
+  submitManifest: async ({ course, item, files }: { course: string; item: string; files: Record<string, string> }) => {
+    const { data, error } = await api.POST("/api/v1/courses/{course}/items/{item}/submissions", {
+      params: { path: { course, item } },
+      body: { files },
+    });
+    return data ?? fail(error);
+  },
+  /** Opens a challenge's next hint; each one lowers the first accepted submission's XP. */
+  openChallengeHint: async ({ course, item }: { course: string; item: string }) => {
+    const { data, error } = await api.POST("/api/v1/courses/{course}/items/{item}/hints", {
+      params: { path: { course, item } },
+    });
+    return data ?? fail(error);
+  },
   /** Starts a lab: the attempt, and the operation running its setup (202). */
   startLab: async ({ lab, course, item }: { lab: string; course: string; item: string }) => {
     const { data, error } = await api.POST("/api/v1/labs/{lab}/attempts", {

@@ -427,7 +427,7 @@ function Outcome({
   );
 }
 
-function SubmissionTable({ rows }: { rows: Submission[] }) {
+export function SubmissionTable({ rows }: { rows: Submission[] }) {
   if (rows.length === 0) return <p className="p-5 text-sm text-ink-soft">No submissions yet.</p>;
   return (
     <table className="w-full text-sm">
