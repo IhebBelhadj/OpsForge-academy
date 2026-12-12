@@ -247,6 +247,9 @@ func loadCourse(r *reader, cid string) *course {
 		}
 		doc["starter"] = r.files(base + "/starter")
 		doc["solution"] = r.files(base + "/solution")
+		if provided := r.files(base + "/provided"); len(provided) > 0 {
+			doc["provided"] = provided // only when there are some: the content hash of a challenge without stays
+		}
 		challenges[chid] = doc
 	}
 	c.doc = map[string]any{

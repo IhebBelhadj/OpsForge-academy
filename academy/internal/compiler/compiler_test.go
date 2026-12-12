@@ -234,10 +234,11 @@ func TestCompiledItemsCarryDefaultsAndDurations(t *testing.T) {
 	for _, it := range list(at(p, "courses", 0, "sections", 0, "items")) {
 		items = append(items, fmt.Sprint(obj(it)["type"], ":", obj(it)["id"]))
 	}
-	if want := []string{"lecture:what-is-a-pod", "quiz:pods-check", "lab:meet-the-cluster", "challenge:first-pod"}; !slices.Equal(items, want) {
+	if want := []string{"lecture:what-is-a-pod", "quiz:pods-check", "lab:meet-the-cluster", "challenge:first-pod",
+		"challenge:find-me"}; !slices.Equal(items, want) {
 		t.Fatalf("items %v", items)
 	}
-	if m := at(p, "courses", 0, "minutes"); m != float64(8+5+10+10) || at(p, "courses", 0, "sections", 0, "minutes") != m {
+	if m := at(p, "courses", 0, "minutes"); m != float64(8+5+10+10+10) || at(p, "courses", 0, "sections", 0, "minutes") != m {
 		t.Fatalf("minutes %v", m)
 	}
 	quiz := obj(at(p, "quizzes", 0))
@@ -248,7 +249,7 @@ func TestCompiledItemsCarryDefaultsAndDurations(t *testing.T) {
 	if !reflect.DeepEqual(at(quiz, "questions", 0, "answer"), []any{1.0}) || at(quiz, "questions", 0, "type") != "single" {
 		t.Fatalf("question %v", at(quiz, "questions", 0))
 	}
-	ch := obj(at(p, "challenges", 0))
+	ch := challengeEntry(t, p, "first-pod")
 	if ch["time_limit_s"] != 60.0 || len(list(at(ch, "tests", 0, "action"))) != 0 ||
 		!strings.Contains(at(ch, "solution", "pod.yaml").(string), "traefik/whoami") {
 		t.Fatalf("challenge %v", ch)
@@ -488,12 +489,17 @@ func TestStepsAreCheckedByTheToolchainInOneCall(t *testing.T) {
 	if _, err := Compile(context.Background(), src.List, tc, epoch); err != nil {
 		t.Fatal(err)
 	}
-	if len(tc.sets) != 1 || len(tc.sets[0]) != 2 {
+	// the lab's check, find-me's setup and test, first-pod's test
+	if len(tc.sets) != 1 || len(tc.sets[0]) != 4 {
 		t.Fatalf("calls %v", tc.sets)
 	}
-	for _, s := range tc.sets[0] {
-		if !s.NoFaults || len(s.Expect) != 1 {
-			t.Fatalf("a check's probe: faults refused, expect sent: %+v", s)
+	for i, s := range tc.sets[0] {
+		expect := 1 // a probe sends its expectations
+		if i == 1 {
+			expect = 0 // find-me's setup has none
+		}
+		if !s.NoFaults || len(s.Expect) != expect {
+			t.Fatalf("faults refused everywhere, expect sent with probes (not with a setup): %d %+v", i, s)
 		}
 	}
 
@@ -667,5 +673,86 @@ func TestCodingChallengeErrors(t *testing.T) {
 				t.Fatalf("no %q in %q", c.want, b.messages())
 			}
 		})
+	}
+}
+
+// firstPod is the demo manifest challenge's folder in a pack copy.
+func firstPod(dir string) string { return dir + "/courses/k8s-intro/challenges/first-pod" }
+
+func challengeEntry(t *testing.T, p map[string]any, id string) map[string]any {
+	t.Helper()
+	for _, c := range list(p["challenges"]) {
+		if obj(c)["id"] == id {
+			return obj(c)
+		}
+	}
+	t.Fatalf("no challenge %s", id)
+	return nil
+}
+
+func TestManifestChallengeErrors(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		change func(map[string]any)
+		files  func(base string)
+		want   string
+	}{
+		{"a solution file missing", nil, func(base string) {
+			if err := os.Remove(base + "/solution/pod.yaml"); err != nil {
+				t.Fatal(err)
+			}
+			write(t, base+"/solution/other.yaml", "kind: Pod\n")
+		}, "challenges/first-pod: solution/: pod.yaml is missing"},
+		{"time limit", set("time_limit", "301s"), nil, "challenges/first-pod: time_limit is at most 300s"},
+		{"a fault in setup", set("setup", []any{map[string]any{"partition": "c"}}), nil,
+			"challenges/first-pod: setup: steps[0]: partition: fault steps are not allowed here"},
+		{"a provided learner file", nil, func(base string) {
+			if err := os.MkdirAll(base+"/provided", 0o700); err != nil {
+				t.Fatal(err)
+			}
+			write(t, base+"/provided/pod.yaml", "kind: Pod\n")
+		}, "challenges/first-pod: provided/pod.yaml is also a learner file"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := pack(t)
+			base := firstPod(dir)
+			if c.change != nil {
+				edit(t, base+"/challenge.yml", c.change)
+			}
+			if c.files != nil {
+				c.files(base)
+			}
+			b := compile(t, filepath.Dir(dir), dir)
+			if !slices.ContainsFunc(b.messages(), func(m string) bool { return strings.Contains(m, c.want) }) {
+				t.Fatalf("no %q in %q", c.want, b.messages())
+			}
+		})
+	}
+}
+
+func TestManifestChallengeSetupAndProvidedFiles(t *testing.T) {
+	dir := pack(t)
+	base := firstPod(dir)
+	edit(t, base+"/challenge.yml", set("setup", []any{map[string]any{"run": map[string]any{
+		"cmd": "opsforge kubectl apply -f web.yaml"}}}))
+	if err := os.MkdirAll(base+"/provided", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, base+"/provided/web.yaml", "kind: Deployment\n")
+	e := challengeEntry(t, onlyPack(t, compile(t, filepath.Dir(dir), dir)), "first-pod")
+	if at(e, "provided", "web.yaml") != "kind: Deployment\n" || len(list(e["setup"])) != 1 {
+		t.Fatalf("provided %v, setup %v", e["provided"], e["setup"])
+	}
+}
+
+// TestManifestChallengeHashUnchanged: a challenge without setup or provided files keeps the hash Phase 11 recorded
+// (bundle.golden.json before setup and provided existed), and its entry gets the defaults.
+func TestManifestChallengeHashUnchanged(t *testing.T) {
+	e := challengeEntry(t, onlyPack(t, compile(t, packs, demo)), "first-pod")
+	if e["content_hash"] != "40ad70fc8ed45ba6" {
+		t.Fatalf("first-pod's hash changed: %v", e["content_hash"])
+	}
+	if len(list(e["setup"])) != 0 || len(obj(e["provided"])) != 0 {
+		t.Fatalf("defaults: setup %v, provided %v", e["setup"], e["provided"])
 	}
 }

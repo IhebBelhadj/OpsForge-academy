@@ -73,7 +73,7 @@ func TestImportingTheSamePacksTwiceChangesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !first.Changed || first.Added[catalog.KindItem] != 4 || first.Added[catalog.KindLab] != 1 || store.applied != 1 {
+	if !first.Changed || first.Added[catalog.KindItem] != 5 || first.Added[catalog.KindLab] != 1 || store.applied != 1 {
 		t.Fatalf("first import: %+v", first)
 	}
 	c.now = c.now.Add(time.Hour)
@@ -81,7 +81,7 @@ func TestImportingTheSamePacksTwiceChangesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if second.Changed || second.Unchanged[catalog.KindItem] != 4 || store.applied != 1 {
+	if second.Changed || second.Unchanged[catalog.KindItem] != 5 || store.applied != 1 {
 		t.Fatalf("second import: %+v (applied %d)", second, store.applied)
 	}
 	if !store.at["pack demo"].Equal(c.now.Add(-time.Hour)) {
@@ -104,7 +104,7 @@ func TestRemovedContentIsRetired(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Retired[catalog.KindLab] != 1 || report.Retired[catalog.KindPack] != 1 || len(store.entries) != 11 {
+	if report.Retired[catalog.KindLab] != 1 || report.Retired[catalog.KindPack] != 1 || len(store.entries) != 13 {
 		t.Fatalf("report %+v, %d entries", report, len(store.entries))
 	}
 	for _, e := range store.entries {

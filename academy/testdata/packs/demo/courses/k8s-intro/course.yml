@@ -14,3 +14,4 @@ sections:
       - quiz: pods-check
       - lab: meet-the-cluster
       - challenge: first-pod
+      - challenge: find-me

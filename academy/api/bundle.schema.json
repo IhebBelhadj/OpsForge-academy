@@ -209,6 +209,8 @@
         },
         "hints": { "$ref": "#/$defs/strings" },
         "content_hash": { "$ref": "#/$defs/hash" },
+        "setup": { "description": "manifest challenges: steps the grader runs before applying the learner's files", "type": "array", "items": { "type": "object" } },
+        "provided": { "description": "manifest challenges: files the grader brings (provided/), shown read-only", "$ref": "#/$defs/files" },
         "kind": { "description": "code: a coding challenge (the keys below; tests is empty)", "const": "code" },
         "function": { "type": "string" },
         "params": { "$ref": "#/$defs/strings" },

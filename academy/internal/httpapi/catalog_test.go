@@ -53,7 +53,7 @@ func TestCourseList(t *testing.T) {
 	b := signIn(t, apiServer(t, withCatalog(t)))
 	rec := get(t, b, "/api/v1/courses", "/api/v1/courses")
 	got := decode[httpapi.CourseList](t, rec.Body.Bytes())
-	if rec.Code != 200 || len(got.Courses) != 1 || got.Courses[0].Id != "k8s-intro" || got.Courses[0].Items != 4 ||
+	if rec.Code != 200 || len(got.Courses) != 1 || got.Courses[0].Id != "k8s-intro" || got.Courses[0].Items != 5 ||
 		got.Courses[0].SectionCount != 1 || got.Courses[0].ItemCounts.Lab != 1 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
@@ -64,7 +64,7 @@ func TestCoursePage(t *testing.T) {
 	const op = "/api/v1/courses/{course}"
 	rec := get(t, b, "/api/v1/courses/k8s-intro", op)
 	got := decode[httpapi.Course](t, rec.Body.Bytes())
-	if rec.Code != 200 || len(got.Sections) != 1 || len(got.Sections[0].Items) != 4 || got.Sections[0].Items[2].Type != "lab" {
+	if rec.Code != 200 || len(got.Sections) != 1 || len(got.Sections[0].Items) != 5 || got.Sections[0].Items[2].Type != "lab" {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	rec = get(t, b, "/api/v1/courses/nope", op)

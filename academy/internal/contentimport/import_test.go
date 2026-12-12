@@ -30,7 +30,7 @@ func TestImportTwiceIntoTheDatabase(t *testing.T) {
 	}
 	c.now = c.now.Add(time.Hour)
 	r, err := svc.Import(ctx)
-	if err != nil || r.Changed || r.Unchanged[catalog.KindPack] != 1 || r.Unchanged[catalog.KindItem] != 4 {
+	if err != nil || r.Changed || r.Unchanged[catalog.KindPack] != 1 || r.Unchanged[catalog.KindItem] != 5 {
 		t.Fatalf("second: %+v, %v", r, err)
 	}
 	if at, err := repo.UpdatedAt(ctx, catalog.KindPack, "demo"); err != nil || !at.Equal(c.now.Add(-time.Hour)) {
