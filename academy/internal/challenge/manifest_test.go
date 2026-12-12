@@ -83,6 +83,29 @@ func TestGuard(t *testing.T) {
 		{"no name", map[string]string{"pod.yaml": "apiVersion: v1\nkind: Pod\nmetadata: {}\n"}, "metadata.name"},
 		{"not YAML", map[string]string{"pod.yaml": "kind: [\n"}, "pod.yaml"},
 		{"not an object", map[string]string{"pod.yaml": "- a\n- b\n"}, "pod.yaml"},
+		// kubectl reads YAML as goyaml.v2 does, where a later merge key overrides kind: never let one through
+		{"a merge key", map[string]string{"pod.yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: a}\n" +
+			"<<: {apiVersion: rbac.authorization.k8s.io/v1, kind: ClusterRoleBinding}\n"}, "merge"},
+		{"a nested merge key", map[string]string{"pod.yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n" +
+			"  name: a\n  <<: {namespace: kube-system}\n"}, "merge"},
+		// kubectl applies the items of anything with an items list
+		{"a list in disguise", map[string]string{"pod.yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: a}\n" +
+			"items: [{apiVersion: v1, kind: Namespace, metadata: {name: x}}]\n"}, "items"},
+		{"a Role on namespaces", map[string]string{"pod.yaml": "apiVersion: rbac.authorization.k8s.io/v1\nkind: Role\n" +
+			"metadata: {name: r}\nrules: [{apiGroups: [\"\"], resources: [namespaces], verbs: [patch]}]\n"}, "namespaces"},
+		{"a Role on everything", map[string]string{"pod.yaml": "apiVersion: rbac.authorization.k8s.io/v1\nkind: Role\n" +
+			"metadata: {name: r}\nrules: [{apiGroups: [\"\"], resources: [\"*\"], verbs: [get]}]\n"}, "*"},
+		{"a Role that escalates", map[string]string{"pod.yaml": "apiVersion: rbac.authorization.k8s.io/v1\nkind: Role\n" +
+			"metadata: {name: r}\nrules: [{apiGroups: [rbac.authorization.k8s.io], resources: [roles], verbs: [escalate]}]\n"},
+			"escalate"},
+		{"a reading Role", map[string]string{"pod.yaml": "apiVersion: rbac.authorization.k8s.io/v1\nkind: Role\n" +
+			"metadata: {name: r}\nrules: [{apiGroups: [\"\"], resources: [pods], verbs: [get, list]}]\n"}, ""},
+		{"external IPs", map[string]string{"svc.yaml": "apiVersion: v1\nkind: Service\nmetadata: {name: s}\n" +
+			"spec: {externalIPs: [203.0.113.7], ports: [{port: 80}]}\n"}, "externalIPs"},
+		{"a load balancer IP", map[string]string{"svc.yaml": "apiVersion: v1\nkind: Service\nmetadata: {name: s}\n" +
+			"spec: {loadBalancerIP: 203.0.113.7}\n"}, "loadBalancerIP"},
+		{"the grader's account", map[string]string{"pod.yaml": "apiVersion: v1\nkind: Pod\nmetadata: {name: p}\n" +
+			"spec: {serviceAccountName: academy-cap, containers: [{name: c, image: x}]}\n"}, "academy-cap"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			err := challenge.Guard(manifestDef(), c.files)
@@ -111,12 +134,14 @@ func TestStepsShape(t *testing.T) {
 	d := manifestDef()
 	dry := steps(t, challenge.DryRunSteps(d))
 	if len(dry) != 2 || dry[0]["name"] != "dry-0" || dry[1]["name"] != "dry-1" ||
-		!strings.Contains(dry[1]["run"].(map[string]any)["cmd"].(string), "apply --dry-run=server -f 'svc.yaml'") {
+		!strings.Contains(dry[1]["run"].(map[string]any)["cmd"].(string),
+			"--as=system:serviceaccount:${ns}:academy-cap apply --dry-run=server -f 'svc.yaml'") {
 		t.Fatalf("%v", dry)
 	}
 	apply := steps(t, challenge.ApplySteps(d))
 	if len(apply) != 1 || apply[0]["name"] != "apply" ||
-		!strings.Contains(apply[0]["run"].(map[string]any)["cmd"].(string), "apply -f 'pod.yaml' -f 'svc.yaml'") {
+		!strings.Contains(apply[0]["run"].(map[string]any)["cmd"].(string),
+			"--as=system:serviceaccount:${ns}:academy-cap apply -f 'pod.yaml' -f 'svc.yaml'") {
 		t.Fatalf("%v", apply)
 	}
 	ready := steps(t, challenge.ReadySteps(d))
@@ -132,7 +157,9 @@ func TestStepsShape(t *testing.T) {
 		cmds += s["run"].(map[string]any)["cmd"].(string) + "\n"
 	}
 	for _, want := range []string{"pod-security.kubernetes.io/enforce=baseline", "kind: LimitRange", "kind: ResourceQuota",
-		"name: academy-cap", "pods: \"8\"", "limits.memory: 512Mi", "requests.memory: 256Mi", "max:", "memory: 256Mi"} {
+		"name: academy-cap", "pods: \"8\"", "limits.memory: 512Mi", "requests.memory: 256Mi", "max:", "memory: 256Mi",
+		"cpu: 500m", "limits.cpu:", "ephemeral-storage: 1Gi", "limits.ephemeral-storage:",
+		"kind: ServiceAccount", "kind: RoleBinding", "kind: ClusterRole\n  name: admin"} {
 		if !strings.Contains(cmds, want) {
 			t.Errorf("the cap lacks %q:\n%s", want, cmds)
 		}
@@ -148,13 +175,15 @@ func TestReadyCommand(t *testing.T) {
 		ready               bool
 	}{
 		{"nothing to wait for", "", "", "", true},
-		{"rolled out", "3|3|3\n", "", "ReplicaSet|True\nReplicaSet|True\n", true},
-		{"a replica not ready", "3|2|3\n", "", "ReplicaSet|True\n", false},
-		{"an old revision", "3|3|1\n", "", "ReplicaSet|True\n", false},
+		{"rolled out", "3|3|3\n", "", "ReplicaSet|True|Running\nReplicaSet|True|Running\n", true},
+		{"a replica not ready", "3|2|3\n", "", "ReplicaSet|True|Running\n", false},
+		{"an old revision", "3|3|1\n", "", "ReplicaSet|True|Running\n", false},
 		{"scaled to zero", "0||\n", "", "", true},
-		{"a bare pod not ready", "", "", "|False\n", false},
-		{"a bare pod without conditions yet", "", "", "|\n", false},
-		{"a job's pod done", "", "", "Job|False\n", true},
+		{"a bare pod not ready", "", "", "|False|Running\n", false},
+		{"a bare pod without conditions yet", "", "", "||Pending\n", false},
+		{"a job's pod done", "", "", "Job|False|Succeeded\n", true},
+		{"a bare pod done", "", "", "|False|Succeeded\n", true},
+		{"a bare pod failed", "", "", "|False|Failed\n", false},
 		{"a daemonset short", "", "3|2\n", "", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {

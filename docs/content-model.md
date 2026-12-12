@@ -137,13 +137,19 @@ hints: [ ... ]                   # same hint/XP rules as labs
 - **Guard** (before any sandbox; 422 `/problems/invalid-manifest`): only the challenge's `files`, each at most
   64 KiB of YAML; namespaced kinds only (`allowedKinds`: workloads, Services, ConfigMaps, Secrets, PVCs, Roles,
   RoleBindings, NetworkPolicies, ...), no `metadata.namespace`, Services `ClusterIP` only, no Ingress, RoleBindings to
-  a Role only and no subject namespace, no object named `academy-cap`, none clashing with a provided object.
+  a Role only and no subject namespace, Roles never on `namespaces` or `*` nor with `escalate`/`bind`/`impersonate`,
+  no Service `externalIPs`/`loadBalancerIP`, no YAML merge keys (kubectl reads them differently), no top-level
+  `items` (kubectl would apply them as a list), `academy-cap` as no value at all, nothing clashing with a provided
+  object. The guard gives clear messages; the boundary is the learner's identity below.
 - **Sandbox** per Run or Submit: `requires.needs` (default `[k3s]`), `namespace: auto`, the learner's files plus
-  `provided/`, setup = the cap (Pod Security `baseline` on the namespace, a LimitRange and a ResourceQuota
-  `academy-cap`) then the challenge's `setup`; deleted on every path.
+  `provided/`, setup = the cap (Pod Security `baseline` on the namespace; a LimitRange and a ResourceQuota
+  `academy-cap` bounding memory, CPU and ephemeral storage; a ServiceAccount `academy-cap` bound to the namespace's
+  `admin`) then the challenge's `setup`; deleted on every path. The learner's files are dry-run and applied **as that
+  account** (`kubectl --as`): the API server refuses cluster-scoped objects, namespace changes and the cap's
+  removal, and RBAC escalation prevention bounds any Role they write. One run or submission per learner at a time.
 - **Run**: `kubectl apply --dry-run=server -f <file>` per file (steps `dry-<i>`); each file's `ok` and kubectl's words.
 - **Submit**: `apply` every file, then wait until the namespace's Deployments, StatefulSets, DaemonSets and Pods are
-  ready within `time_limit` (`ready`); not ready = the pods and the last events (`diagnose`) and
+  ready (a bare pod that succeeded counts) within `time_limit` (`ready`); not ready = the pods and the last events (`diagnose`) and
   `time_limit_exceeded`; else each test's `action` then its `probe`, stopping at the first failure (later tests
   `not_run`; a failed test shows its expectations, never its steps).
 - Verdicts: `accepted`, `wrong_answer` (a test failed), `invalid_manifest` (refused by the guard, the API server or

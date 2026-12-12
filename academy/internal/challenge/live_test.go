@@ -14,6 +14,7 @@ import (
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/catalog"
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/challenge"
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/compiler"
+	"github.com/IhebBelhadj/opsforge-academy/academy/internal/lab"
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/operations"
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/opsforgeapi"
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/platform"
@@ -208,6 +209,48 @@ func TestThePacksManifestChallenges(t *testing.T) {
 		o := submit(t, id, files)
 		if o.Verdict != challenge.InvalidManifest || !strings.Contains(o.Output, "violates PodSecurity") {
 			t.Fatalf("a privileged pod: %+v", o)
+		}
+	})
+	t.Run("the learner's account", func(t *testing.T) {
+		// past the guard, the API server is the boundary: the learner's files are applied as the namespace's admin
+		boxes := client.Sandboxes()
+		var p lab.Pending
+		for deadline := time.Now().Add(15 * time.Minute); ; time.Sleep(5 * time.Second) {
+			var err error
+			p, err = boxes.Create(ctx, lab.SandboxRequest{Kind: "challenge", Label: fmt.Sprintf("account check, user %d",
+				liveUser), Requires: lab.Requires{Needs: []string{"k3s"}}, Namespace: true, Setup: challenge.CapSteps(),
+				ExpiresAfter: 600})
+			if err == nil {
+				break
+			}
+			if !errors.Is(err, lab.ErrBusy) || time.Now().After(deadline) {
+				t.Fatal(err)
+			}
+		}
+		defer func() { _, _ = boxes.Delete(context.WithoutCancel(ctx), p.Sandbox) }()
+		if sb, err := boxes.Await(ctx, p); err != nil || sb.Status != lab.SandboxReady {
+			t.Fatalf("%+v %v", sb, err)
+		}
+		as := "opsforge kubectl --as=system:serviceaccount:${ns}:academy-cap "
+		run := func(name, cmd string) json.RawMessage {
+			return mustJSON(t, map[string]any{"name": name, "run": map[string]any{"cmd": cmd}})
+		}
+		res, err := boxes.Act(ctx, p.Sandbox, []json.RawMessage{
+			run("crb", as+"create clusterrolebinding academy-escape --clusterrole=cluster-admin --group=system:serviceaccounts 2>&1"),
+			run("relabel", as+"label namespace ${ns} pod-security.kubernetes.io/enforce=privileged --overwrite 2>&1"),
+			run("quota", as+"delete resourcequota academy-cap 2>&1"),
+			run("role", as+"create role learner --verb=get,list --resource=pods,services 2>&1"),
+			run("binding", as+"create rolebinding learner --role=learner --serviceaccount=${ns}:default 2>&1"),
+			run("deploy", as+"create deployment web --image=traefik/whoami 2>&1"),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, refused := range map[string]bool{"crb": true, "relabel": true, "quota": true, "role": false,
+			"binding": false, "deploy": false} {
+			if got := res.Metrics[name+".exit"] != 0; got != refused {
+				t.Errorf("%s: refused = %v, want %v: %s", name, got, refused, res.Outputs[name])
+			}
 		}
 	})
 	if left := ours(t); len(left) > 0 {

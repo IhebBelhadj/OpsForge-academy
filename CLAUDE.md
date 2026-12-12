@@ -202,10 +202,12 @@ the history re-imported, the six labs passed again on it. **Next:** M2 (the cour
   kubectl, for e2e).
 - Manifest challenges (the default kind; `manifest.go`, content-model.md): judged deterministically, never by an
   agent. `Guard` refuses before any sandbox (422 `/problems/invalid-manifest`); the sandbox's setup is `CapSteps`
-  (Pod Security baseline, LimitRange + ResourceQuota `academy-cap`) then the challenge's `setup` (`provided/` files in
+  (Pod Security baseline, LimitRange + ResourceQuota `academy-cap`, and the learner's ServiceAccount `academy-cap`
+  bound to `admin`: learner files are applied `--as` it, the real boundary; the guard only explains) then the
+  challenge's `setup` (`provided/` files in
   the workspace, shown read-only); Run = `DryRunSteps`, Submit = `ApplySteps` → `ReadySteps` (→ `DiagnoseSteps`) →
   each test's action + probe; `JudgeDryRun`/`JudgeSubmit` give the verdict. A request of the other kind is 422
-  `/problems/wrong-request` (`ErrWrongKind`). Submissions keep their `files` (migration 00003); hints for both kinds
+  `/problems/wrong-request` (`ErrWrongKind`); one judging per learner at a time (`Service.claim`, else `ErrBusy`). Submissions keep their `files` (migration 00003); hints for both kinds
   (`challenge_hints`, `POST .../hints`; `HintXP` = the labs' rule, copied: keep both). `TestThePacksManifestChallenges`
   judges every pack's solution and starter on the live lab (`ACADEMY_OPSFORGE_*`): run it after touching a manifest
   challenge or `manifest.go`'s steps.
