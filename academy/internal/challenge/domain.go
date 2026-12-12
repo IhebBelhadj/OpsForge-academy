@@ -29,6 +29,8 @@ var (
 	ErrLabDown           = errors.New("the lab is down")
 	ErrUnavailable       = errors.New("the running lab cannot run this challenge")
 	ErrOffline           = errors.New("OpsForge is out of reach")
+	ErrWrongKind         = errors.New("the request does not fit this challenge (code for a manifest one, or files for a coding one)")
+	ErrNoMoreHints       = errors.New("every hint of this challenge is open")
 )
 
 // MaxCode is the largest solution accepted (bytes).

@@ -138,7 +138,12 @@ func TestCodeRefusals(t *testing.T) {
 		if rec := get(t, b, "/api/v1/courses/k8s-intro/items/nope"+suffix, op); rec.Code != 404 {
 			t.Errorf("%s: %d %s", op, rec.Code, rec.Body)
 		}
-		if rec := get(t, b, "/api/v1/courses/k8s-intro/items/first-pod"+suffix, op); rec.Code != 409 {
+		if rec := get(t, b, "/api/v1/courses/k8s-intro/items/what-is-a-pod"+suffix, op); rec.Code != 409 {
+			t.Errorf("a lecture: %s: %d %s", op, rec.Code, rec.Body)
+		}
+		// a manifest challenge has submissions (none yet) and a solution (locked until one is accepted)
+		want := map[string]int{submissionsOp: 200, solutionOp: 409}[op]
+		if rec := get(t, b, "/api/v1/courses/k8s-intro/items/first-pod"+suffix, op); rec.Code != want {
 			t.Errorf("%s: %d %s", op, rec.Code, rec.Body)
 		}
 	}

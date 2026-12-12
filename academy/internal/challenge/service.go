@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"math"
 	"strings"
 
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/catalog"
@@ -52,8 +54,8 @@ type Outcome struct {
 	XP         int    `json:"xp"`
 }
 
-// def reads a coding challenge item.
-func (s *Service) def(ctx context.Context, course, item string) (catalog.ItemRef, Def, error) {
+// anyDef reads a challenge item of either kind (ErrNotACodeChallenge: the item is no challenge).
+func (s *Service) anyDef(ctx context.Context, course, item string) (catalog.ItemRef, Def, error) {
 	ref, e, err := s.content.Content(ctx, course, item)
 	if err != nil {
 		return ref, Def{}, err
@@ -62,8 +64,24 @@ func (s *Service) def(ctx context.Context, course, item string) (catalog.ItemRef
 		return ref, Def{}, ErrNotACodeChallenge
 	}
 	d, err := Decode(e.Doc)
+	d.PackID = e.PackID
+	return ref, d, err
+}
+
+// def reads a coding challenge item (ErrWrongKind for a manifest challenge).
+func (s *Service) def(ctx context.Context, course, item string) (catalog.ItemRef, Def, error) {
+	ref, d, err := s.anyDef(ctx, course, item)
 	if err == nil && d.IsManifest() {
-		return ref, d, ErrNotACodeChallenge
+		return ref, d, ErrWrongKind
+	}
+	return ref, d, err
+}
+
+// manifestDef reads a manifest challenge item (ErrWrongKind for a coding challenge).
+func (s *Service) manifestDef(ctx context.Context, course, item string) (catalog.ItemRef, Def, error) {
+	ref, d, err := s.anyDef(ctx, course, item)
+	if err == nil && !d.IsManifest() {
+		return ref, d, ErrWrongKind
 	}
 	return ref, d, err
 }
@@ -113,18 +131,32 @@ func (s *Service) start(ctx context.Context, user int64, course, item, language,
 	if err != nil {
 		return operations.Operation{}, refusal(err)
 	}
+	return s.operate(ctx, user, kind, course, ref, d, pending, submit, Submission{Language: language, Code: code},
+		func(ctx context.Context) Result {
+			res := s.judge(ctx, d, cases, pending, steps, submit)
+			res.Language = language
+			return res
+		})
+}
+
+// operate runs judge as the operation of a run or a submission (the sandbox pending), records a judged submission
+// (sub: what was submitted) and deletes the sandbox when the operation cannot start.
+func (s *Service) operate(ctx context.Context, user int64, kind, course string, ref catalog.ItemRef, d Def,
+	pending lab.Pending, submit bool, sub Submission, judge func(ctx context.Context) Result) (operations.Operation,
+	error) {
+	item := ref.ID
 	op, err := s.ops.Start(ctx, user, kind, course+"/"+item, func(ctx context.Context) (any, error) {
-		res := s.judge(ctx, d, cases, pending, steps, submit)
-		res.Language = language
+		res := judge(ctx)
 		out := Outcome{Result: res}
 		if !submit || res.Verdict == Error {
 			return out, nil
 		}
-		sub, err := s.record(ctx, user, course, item, ref.Hash, d, language, code, res)
+		sub.UserID, sub.Course, sub.Item, sub.Hash = user, course, item, ref.Hash
+		rec, err := s.record(ctx, sub, d, res)
 		if err != nil {
 			return nil, err
 		}
-		out.Submission, out.XP = &sub.ID, sub.XP
+		out.Submission, out.XP = &rec.ID, rec.XP
 		return out, nil
 	})
 	if err != nil {
@@ -132,6 +164,185 @@ func (s *Service) start(ctx context.Context, user int64, course, item, language,
 		return operations.Operation{}, err
 	}
 	return op, nil
+}
+
+// RunFiles checks a manifest challenge's files with a server dry run each (202: the operation's result is an
+// Outcome with Files). Nothing is recorded.
+func (s *Service) RunFiles(ctx context.Context, user int64, course, item string, files map[string]string) (
+	operations.Operation, error) {
+	return s.startManifest(ctx, user, course, item, files, false)
+}
+
+// SubmitFiles applies a manifest challenge's files, waits until they are ready and runs the tests; the submission is
+// recorded (202: the operation's result is an Outcome with Tests).
+func (s *Service) SubmitFiles(ctx context.Context, user int64, course, item string, files map[string]string) (
+	operations.Operation, error) {
+	return s.startManifest(ctx, user, course, item, files, true)
+}
+
+func (s *Service) startManifest(ctx context.Context, user int64, course, item string, files map[string]string,
+	submit bool) (operations.Operation, error) {
+	ref, d, err := s.manifestDef(ctx, course, item)
+	if err != nil {
+		return operations.Operation{}, err
+	}
+	if err := Guard(d, files); err != nil {
+		return operations.Operation{}, err
+	}
+	workspace := map[string]string{}
+	maps.Copy(workspace, d.Provided)
+	maps.Copy(workspace, files)
+	needs := d.Needs
+	if len(needs) == 0 {
+		needs = []string{"k3s"}
+	}
+	kind := OpRun
+	if submit {
+		kind = OpSubmit
+	}
+	pending, err := s.sandboxes.Create(ctx, lab.SandboxRequest{
+		Kind: "challenge", Label: fmt.Sprintf("challenge %s/%s, manifests, user %d", course, item, user),
+		Requires: lab.Requires{Needs: needs}, Namespace: true, Files: workspace, ExpiresAfter: SandboxExpiry,
+		Setup: append(CapSteps(), d.Setup...),
+	})
+	if err != nil {
+		return operations.Operation{}, refusal(err)
+	}
+	return s.operate(ctx, user, kind, course, ref, d, pending, submit, Submission{Language: LanguageYAML, Files: files},
+		func(ctx context.Context) Result { return s.judgeManifest(ctx, d, pending, submit) })
+}
+
+// judgeManifest waits for the sandbox, dry-runs (a run) or applies and tests (a submission), and deletes it.
+func (s *Service) judgeManifest(ctx context.Context, d Def, p lab.Pending, submit bool) Result {
+	defer func() { _, _ = s.sandboxes.Delete(context.WithoutCancel(ctx), p.Sandbox) }()
+	failure := func(msg string) Result {
+		if submit {
+			return JudgeSubmit(d, SubmitRun{Failure: msg})
+		}
+		return JudgeDryRun(d, lab.RunResult{Error: msg})
+	}
+	sb, err := s.sandboxes.Await(ctx, p)
+	switch {
+	case err != nil:
+		return failure("setting up the sandbox: " + err.Error())
+	case sb.Status != lab.SandboxReady:
+		msg := "the sandbox could not be set up"
+		if sb.Setup != nil && sb.Setup.Error != "" {
+			msg += ": " + sb.Setup.Error
+		}
+		return failure(msg)
+	}
+	act := func(steps []json.RawMessage) (lab.RunResult, string) {
+		out, err := s.sandboxes.Act(ctx, p.Sandbox, steps)
+		switch {
+		case errors.Is(err, lab.ErrBusy):
+			return out, "the lab is busy with other work; try again in a moment"
+		case err != nil:
+			return out, err.Error()
+		}
+		return out, out.Error
+	}
+	if !submit {
+		out, msg := act(DryRunSteps(d))
+		if msg != "" {
+			return failure(msg)
+		}
+		return JudgeDryRun(d, out)
+	}
+	var run SubmitRun
+	judged := func() Result {
+		res := JudgeSubmit(d, run)
+		res.Seconds = run.Apply.Metrics["apply.seconds"]
+		if run.Ready != nil {
+			res.Seconds += run.Ready.Metrics["ready.seconds"]
+		}
+		return res
+	}
+	if run.Apply, run.Failure = act(ApplySteps(d)); run.Failure != "" || run.Apply.Metrics["apply.exit"] != 0 {
+		return judged()
+	}
+	ready, msg := act(ReadySteps(d))
+	if run.Ready, run.Failure = &ready, msg; msg != "" {
+		return judged()
+	}
+	if ready.Metrics["ready.ok"] != 1 {
+		diag, _ := act(DiagnoseSteps())
+		run.Diagnose = strings.TrimRight(diag.Outputs["diagnose"], "\n")
+		return judged()
+	}
+	for _, t := range d.Tests {
+		if len(t.Action) > 0 {
+			if _, msg := act(t.Action); msg != "" {
+				run.Failure = msg
+				return judged()
+			}
+		}
+		res, err := s.sandboxes.Probe(ctx, p.Sandbox, t.Probe)
+		if err != nil {
+			run.Failure = err.Error()
+			return judged()
+		}
+		run.Probes = append(run.Probes, res)
+		if !res.Passed {
+			break
+		}
+	}
+	return judged()
+}
+
+// OpenHint opens the next hint of a challenge (from 0) and gives its text; each one opened lowers the first accepted
+// submission's XP (HintXP). ErrNoMoreHints once every hint is open.
+func (s *Service) OpenHint(ctx context.Context, user int64, course, item string) (int, string, error) {
+	_, d, err := s.anyDef(ctx, course, item)
+	if err != nil {
+		return 0, "", err
+	}
+	n, err := s.repo.Hints(ctx, user, course, item)
+	if err != nil {
+		return 0, "", err
+	}
+	if n >= len(d.Hints) {
+		return 0, "", ErrNoMoreHints
+	}
+	if err := s.repo.OpenHint(ctx, user, course, item, n, s.clock.Now()); err != nil {
+		return 0, "", err
+	}
+	return n, d.Hints[n], nil
+}
+
+// HintsOpened is how many hints of a challenge user opened.
+func (s *Service) HintsOpened(ctx context.Context, user int64, course, item string) (int, error) {
+	if _, _, err := s.anyDef(ctx, course, item); err != nil {
+		return 0, err
+	}
+	return s.repo.Hints(ctx, user, course, item)
+}
+
+// DefaultHintPenalty is the fraction of XP a hint costs when the pack names none (labsession's default).
+const DefaultHintPenalty = 0.1
+
+// HintXP is what a pass earns after hints opened: labs' rule (labsession.PassXP, Phase 10's pass_xp): each hint
+// costs penalty of the XP, never below half, rounded half to even.
+func HintXP(xp, hints int, penalty float64) int {
+	return int(math.RoundToEven(float64(xp) * math.Max(0.5, 1-penalty*float64(hints))))
+}
+
+// penalty is the hint penalty of the challenge's pack (the default when it has none or cannot be read).
+func (s *Service) penalty(ctx context.Context, d Def) float64 {
+	if d.PackID == "" {
+		return DefaultHintPenalty
+	}
+	e, err := s.content.Entry(ctx, catalog.KindPack, d.PackID)
+	if err != nil {
+		return DefaultHintPenalty
+	}
+	var p struct {
+		HintPenalty *float64 `json:"hint_penalty"`
+	}
+	if json.Unmarshal(e.Doc, &p) != nil || p.HintPenalty == nil {
+		return DefaultHintPenalty
+	}
+	return *p.HintPenalty
 }
 
 // refusal maps OpsForge's refusal to create a sandbox to the module's errors.
@@ -185,18 +396,22 @@ func (s *Service) judge(ctx context.Context, d Def, cases []Case, p lab.Pending,
 	return Judge(d, cases, run)
 }
 
-// record stores a judged submission (the challenge's XP on the first accepted one) and tells the history.
-func (s *Service) record(ctx context.Context, user int64, course, item, hash string, d Def, language, code string,
-	res Result) (Submission, error) {
-	sub := Submission{UserID: user, Course: course, Item: item, Hash: hash, Language: language, Code: code,
-		Verdict: res.Verdict, Passed: res.Passed, Total: res.Total, Seconds: res.Seconds, Result: res,
-		SubmittedAt: s.clock.Now()}
+// record stores a judged submission (the challenge's XP, less its hints, on the first accepted one) and tells the
+// history. sub holds who submitted what to which item.
+func (s *Service) record(ctx context.Context, sub Submission, d Def, res Result) (Submission, error) {
+	sub.Verdict, sub.Passed, sub.Total, sub.Seconds, sub.Result = res.Verdict, res.Passed, res.Total, res.Seconds, res
+	sub.SubmittedAt = s.clock.Now()
+	language, user := sub.Language, sub.UserID
 	if res.Verdict == Accepted {
 		accepted, err := s.repo.Accepted(ctx, user)
 		if err != nil {
 			return sub, err
 		}
-		sub.XP = d.XP
+		hints, err := s.repo.Hints(ctx, user, sub.Course, sub.Item)
+		if err != nil {
+			return sub, err
+		}
+		sub.XP = HintXP(d.XP, hints, s.penalty(ctx, d))
 		for _, a := range accepted {
 			if a.Course == sub.Course && a.Item == sub.Item {
 				sub.XP = 0
@@ -219,9 +434,9 @@ func (s *Service) record(ctx context.Context, user int64, course, item, hash str
 	return sub, err
 }
 
-// Submissions are user's submissions to a coding challenge, newest first.
+// Submissions are user's submissions to a challenge, newest first.
 func (s *Service) Submissions(ctx context.Context, user int64, course, item string) ([]Submission, error) {
-	if _, _, err := s.def(ctx, course, item); err != nil {
+	if _, _, err := s.anyDef(ctx, course, item); err != nil {
 		return nil, err
 	}
 	return s.repo.Submissions(ctx, user, course, item)
@@ -229,7 +444,7 @@ func (s *Service) Submissions(ctx context.Context, user int64, course, item stri
 
 // Solution is the reference solution per language, once user has an accepted submission.
 func (s *Service) Solution(ctx context.Context, user int64, course, item string) (map[string]string, error) {
-	_, d, err := s.def(ctx, course, item)
+	_, d, err := s.anyDef(ctx, course, item)
 	if err != nil {
 		return nil, err
 	}
@@ -238,6 +453,9 @@ func (s *Service) Solution(ctx context.Context, user int64, course, item string)
 		return nil, err
 	}
 	for _, sub := range subs {
+		if sub.Verdict == Accepted && d.IsManifest() {
+			return maps.Clone(d.Solution), nil
+		}
 		if sub.Verdict == Accepted {
 			out := map[string]string{}
 			for _, name := range d.Languages {
