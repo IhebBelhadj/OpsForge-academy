@@ -23,7 +23,7 @@ type Challenges interface {
 // is the caller's: itemNotFound).
 func challengeProblem(err error) Problem {
 	switch {
-	case errors.Is(err, challenge.ErrNotACodeChallenge):
+	case errors.Is(err, challenge.ErrNotACodeChallenge), errors.Is(err, challenge.ErrWrongKind):
 		return problem(http.StatusConflict, "/problems/not-a-code-challenge", "Not a coding challenge",
 			"this item is not a coding challenge")
 	case errors.Is(err, challenge.ErrSolutionLocked):

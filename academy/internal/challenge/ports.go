@@ -28,6 +28,8 @@ type Repo interface {
 // Content reads an item with the entry holding its cases and solution (catalog.Service).
 type Content interface {
 	Content(ctx context.Context, course, id string) (catalog.ItemRef, catalog.Entry, error)
+	// Entry is one entry (the challenge's pack, for its hint penalty).
+	Entry(ctx context.Context, kind catalog.Kind, key string) (catalog.Entry, error)
 }
 
 // Sandboxes runs code on OpsForge (opsforgeapi.Sandboxes): one sandbox per run or submission.
@@ -35,6 +37,7 @@ type Sandboxes interface {
 	Create(ctx context.Context, req lab.SandboxRequest) (lab.Pending, error)
 	Await(ctx context.Context, p lab.Pending) (lab.Sandbox, error)
 	Act(ctx context.Context, id string, steps []json.RawMessage) (lab.RunResult, error)
+	Probe(ctx context.Context, id string, req lab.ProbeRequest) (lab.ProbeResult, error)
 	Delete(ctx context.Context, id string) (lab.Sandbox, error)
 }
 
