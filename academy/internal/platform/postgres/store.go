@@ -23,7 +23,7 @@ import (
 )
 
 // DefaultURL is `make db`'s container: 127.0.0.1 only, its password no secret (a real deployment sets its own URL).
-const DefaultURL = "postgres://academy:academy@127.0.0.1:5433/academy?sslmode=disable" //nolint:gosec // see above
+const DefaultURL = "postgres://academy:academy@127.0.0.1:55433/academy?sslmode=disable" //nolint:gosec // see above
 
 // Store is the open database with its generated queries.
 type Store struct {

@@ -78,7 +78,7 @@ the history re-imported, the six labs passed again on it. **Next:** M2 (the cour
   `internal/lab`, so module ports and the adapter share them; lab jobs use `LabTimeout` (20 min), other calls
   `OpsForgeTimeout`. Golden: `sandbox`, `probe.{passed,failed}`, `job`, `state.*`, `validate-steps`.
 - Academy config (split step 5): `--database` (`ACADEMY_DATABASE_URL`, default `make db`'s container
-  `postgres://academy:academy@127.0.0.1:5433/academy`; created if missing), `--data` (default
+  `postgres://academy:academy@127.0.0.1:55433/academy`; created if missing), `--data` (default
   `$XDG_DATA_HOME/opsforge-academy`: `opsforge-token`,
   a copy of OpsForge's `.opsforge/api-token` read at every call, so a missing one is a readyz problem, not a start
   failure), `--content` (packs, default `./labs`), `--opsforge-url` (default `http://127.0.0.1:8091`; plain http only to
@@ -245,7 +245,7 @@ the history re-imported, the six labs passed again on it. **Next:** M2 (the cour
 ## Verify
 
 ```bash
-make db                # PostgreSQL in Docker (academy-pg, 127.0.0.1:5433); check and e2e start it too
+make db                # PostgreSQL in Docker (academy-pg, 127.0.0.1:55433); check and e2e start it too
 make check             # lint, contract pin, Go tests, pack compile, web checks, gen-check (real API: ACADEMY_OPSFORGE_*)
 make e2e               # Playwright against the built binary and the fake OpsForge API
 make academy && ./academy/bin/academy serve --content labs   # http://127.0.0.1:8090/ with OpsForge's API running

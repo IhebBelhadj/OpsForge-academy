@@ -12,7 +12,7 @@ same machine or on different ones.
 ## Requirements
 
 - Go 1.27, Node 22 with pnpm (and Playwright's browsers for the e2e suite)
-- PostgreSQL: `make db` runs one in Docker (`academy-pg` on 127.0.0.1:5433, volume `academy-pg`); the default
+- PostgreSQL: `make db` runs one in Docker (`academy-pg` on 127.0.0.1:55433, volume `academy-pg`); the default
   `--database` points at it. Elsewhere: `--database postgres://user:pass@host/name` (created if missing)
 - To run labs: an OpsForge lab and its API (`opsforge api serve`, contract 1; see `academy/contract/PINNED`)
 - Nothing of OpsForge for `make check`: with `ACADEMY_OPSFORGE_URL` and `ACADEMY_OPSFORGE_TOKEN_FILE` set, its API

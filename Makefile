@@ -14,14 +14,14 @@ OPSFORGE_REF ?= v1.0.0
 
 check: db lint-shell lint-yaml contract-check academy-lint academy-test academy-validate web-check gen-check
 
-# The platform's database: PostgreSQL in a Docker container of its own (academy-pg, 127.0.0.1:5433, volume academy-pg;
+# The platform's database: PostgreSQL in a Docker container of its own (academy-pg, 127.0.0.1:55433, volume academy-pg;
 # outside Incus, so `opsforge down` never touches it), started if needed. The tests clone a database each from it
 # (internal/platform/postgres/pgtest); with ACADEMY_TEST_DATABASE_URL set (CI's service) they use that server instead.
 DB_IMAGE := postgres:16-alpine
 
 db:
 	@if [ -n "$$ACADEMY_TEST_DATABASE_URL" ]; then exit 0; fi; \
-	docker start academy-pg >/dev/null 2>&1 || docker run -d --name academy-pg -p 127.0.0.1:5433:5432 \
+	docker start academy-pg >/dev/null 2>&1 || docker run -d --name academy-pg -p 127.0.0.1:55433:5432 \
 		-e POSTGRES_USER=academy -e POSTGRES_PASSWORD=academy -e POSTGRES_DB=academy \
 		-v academy-pg:/var/lib/postgresql/data $(DB_IMAGE) -c shared_buffers=16MB -c max_connections=100 >/dev/null; \
 	for _ in $$(seq 30); do docker exec academy-pg pg_isready -U academy -q && exit 0; sleep 1; done; \
