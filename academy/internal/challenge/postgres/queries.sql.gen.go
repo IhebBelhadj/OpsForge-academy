@@ -12,7 +12,7 @@ import (
 )
 
 const acceptedSubmissions = `-- name: AcceptedSubmissions :many
-SELECT id, user_id, course_id, item_id, content_hash, language, code, verdict, passed, total, seconds, xp, result, submitted_at FROM challenge_submissions WHERE user_id = $1 AND verdict = 'accepted' ORDER BY submitted_at, id
+SELECT id, user_id, course_id, item_id, content_hash, language, code, verdict, passed, total, seconds, xp, result, submitted_at, files FROM challenge_submissions WHERE user_id = $1 AND verdict = 'accepted' ORDER BY submitted_at, id
 `
 
 func (q *Queries) AcceptedSubmissions(ctx context.Context, userID int64) ([]ChallengeSubmission, error) {
@@ -39,6 +39,7 @@ func (q *Queries) AcceptedSubmissions(ctx context.Context, userID int64) ([]Chal
 			&i.Xp,
 			&i.Result,
 			&i.SubmittedAt,
+			&i.Files,
 		); err != nil {
 			return nil, err
 		}
@@ -55,8 +56,8 @@ func (q *Queries) AcceptedSubmissions(ctx context.Context, userID int64) ([]Chal
 
 const insertSubmission = `-- name: InsertSubmission :one
 INSERT INTO challenge_submissions (user_id, course_id, item_id, content_hash, language, code, verdict, passed, total,
-                                   seconds, xp, result, submitted_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id
+                                   seconds, xp, result, submitted_at, files)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id
 `
 
 type InsertSubmissionParams struct {
@@ -73,6 +74,7 @@ type InsertSubmissionParams struct {
 	Xp          int64
 	Result      json.RawMessage
 	SubmittedAt time.Time
+	Files       []byte
 }
 
 func (q *Queries) InsertSubmission(ctx context.Context, arg InsertSubmissionParams) (int64, error) {
@@ -90,6 +92,7 @@ func (q *Queries) InsertSubmission(ctx context.Context, arg InsertSubmissionPara
 		arg.Xp,
 		arg.Result,
 		arg.SubmittedAt,
+		arg.Files,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -97,7 +100,7 @@ func (q *Queries) InsertSubmission(ctx context.Context, arg InsertSubmissionPara
 }
 
 const itemSubmissions = `-- name: ItemSubmissions :many
-SELECT id, user_id, course_id, item_id, content_hash, language, code, verdict, passed, total, seconds, xp, result, submitted_at FROM challenge_submissions WHERE user_id = $1 AND course_id = $2 AND item_id = $3 ORDER BY id DESC
+SELECT id, user_id, course_id, item_id, content_hash, language, code, verdict, passed, total, seconds, xp, result, submitted_at, files FROM challenge_submissions WHERE user_id = $1 AND course_id = $2 AND item_id = $3 ORDER BY id DESC
 `
 
 type ItemSubmissionsParams struct {
@@ -130,6 +133,7 @@ func (q *Queries) ItemSubmissions(ctx context.Context, arg ItemSubmissionsParams
 			&i.Xp,
 			&i.Result,
 			&i.SubmittedAt,
+			&i.Files,
 		); err != nil {
 			return nil, err
 		}
@@ -142,4 +146,45 @@ func (q *Queries) ItemSubmissions(ctx context.Context, arg ItemSubmissionsParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const openHint = `-- name: OpenHint :exec
+INSERT INTO challenge_hints (user_id, course_id, item_id, n, opened_at) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT DO NOTHING
+`
+
+type OpenHintParams struct {
+	UserID   int64
+	CourseID string
+	ItemID   string
+	N        int32
+	OpenedAt time.Time
+}
+
+func (q *Queries) OpenHint(ctx context.Context, arg OpenHintParams) error {
+	_, err := q.db.ExecContext(ctx, openHint,
+		arg.UserID,
+		arg.CourseID,
+		arg.ItemID,
+		arg.N,
+		arg.OpenedAt,
+	)
+	return err
+}
+
+const openedHints = `-- name: OpenedHints :one
+SELECT count(*) FROM challenge_hints WHERE user_id = $1 AND course_id = $2 AND item_id = $3
+`
+
+type OpenedHintsParams struct {
+	UserID   int64
+	CourseID string
+	ItemID   string
+}
+
+func (q *Queries) OpenedHints(ctx context.Context, arg OpenedHintsParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, openedHints, arg.UserID, arg.CourseID, arg.ItemID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }

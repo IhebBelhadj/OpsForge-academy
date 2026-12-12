@@ -3,6 +3,7 @@ package challenge
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/catalog"
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/lab"
@@ -18,6 +19,10 @@ type Repo interface {
 	Submissions(ctx context.Context, user int64, course, item string) ([]Submission, error)
 	// Accepted are user's accepted submissions, oldest first.
 	Accepted(ctx context.Context, user int64) ([]Submission, error)
+	// OpenHint records that user opened hint n (from 0) of an item; opening it again changes nothing.
+	OpenHint(ctx context.Context, user int64, course, item string, n int, at time.Time) error
+	// Hints is how many hints of an item user opened.
+	Hints(ctx context.Context, user int64, course, item string) (int, error)
 }
 
 // Content reads an item with the entry holding its cases and solution (catalog.Service).

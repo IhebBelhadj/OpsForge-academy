@@ -52,3 +52,62 @@ func TestSubmissionsRoundTrip(t *testing.T) {
 		t.Fatalf("%+v", other)
 	}
 }
+
+func open(t *testing.T) (*challengepg.Repo, int64, int64) {
+	t.Helper()
+	ctx := context.Background()
+	store, err := postgres.Open(ctx, pgtest.URL(t), platform.SystemClock{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	users := identitypg.NewRepo(store.DB)
+	u, _ := users.EnsureUser(ctx, "learner", t0)
+	v, _ := users.EnsureUser(ctx, "other", t0)
+	return challengepg.NewRepo(store.DB), u.ID, v.ID
+}
+
+func TestManifestSubmissionsKeepTheirFiles(t *testing.T) {
+	ctx := context.Background()
+	r, u, _ := open(t)
+	files := map[string]string{"pod.yaml": "kind: Pod\n", "svc.yaml": "kind: Service\n"}
+	sub := challenge.Submission{UserID: u, Course: "k8s", Item: "first-pod", Hash: "h", Language: challenge.LanguageYAML,
+		Files: files, Verdict: challenge.InvalidManifest, Total: 2, SubmittedAt: t0,
+		Result: challenge.Result{Verdict: challenge.InvalidManifest, Total: 2, Cases: []challenge.CaseResult{}}}
+	if _, err := r.Create(ctx, sub); err != nil {
+		t.Fatal(err)
+	}
+	code := sub
+	code.Item, code.Language, code.Code, code.Files = "two-sum", "python", "pass", nil
+	if _, err := r.Create(ctx, code); err != nil {
+		t.Fatal(err)
+	}
+	got, err := r.Submissions(ctx, u, "k8s", "first-pod")
+	if err != nil || len(got) != 1 || got[0].Language != "yaml" || got[0].Code != "" || len(got[0].Files) != 2 ||
+		got[0].Files["svc.yaml"] != "kind: Service\n" {
+		t.Fatalf("%+v %v", got, err)
+	}
+	got, err = r.Submissions(ctx, u, "k8s", "two-sum")
+	if err != nil || len(got) != 1 || got[0].Files != nil || got[0].Code != "pass" {
+		t.Fatalf("a code submission has no files: %+v %v", got, err)
+	}
+}
+
+func TestOpenedHintsAreCountedOncePerHint(t *testing.T) {
+	ctx := context.Background()
+	r, u, v := open(t)
+	for _, n := range []int{0, 0, 1} {
+		if err := r.OpenHint(ctx, u, "k8s", "first-pod", n, t0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		user int64
+		item string
+		want int
+	}{{u, "first-pod", 2}, {u, "other", 0}, {v, "first-pod", 0}} {
+		if n, err := r.Hints(ctx, c.user, "k8s", c.item); err != nil || n != c.want {
+			t.Fatalf("%+v: %d %v", c, n, err)
+		}
+	}
+}

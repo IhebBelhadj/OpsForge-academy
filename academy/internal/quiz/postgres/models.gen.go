@@ -28,6 +28,14 @@ type Attempt struct {
 	Error       sql.NullString
 }
 
+type ChallengeHint struct {
+	UserID   int64
+	CourseID string
+	ItemID   string
+	N        int32
+	OpenedAt time.Time
+}
+
 type ChallengeSubmission struct {
 	ID          int64
 	UserID      int64
@@ -43,6 +51,7 @@ type ChallengeSubmission struct {
 	Xp          int64
 	Result      json.RawMessage
 	SubmittedAt time.Time
+	Files       []byte
 }
 
 type Content struct {

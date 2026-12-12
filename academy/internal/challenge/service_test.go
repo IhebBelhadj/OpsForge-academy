@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -23,8 +24,29 @@ type fixedClock struct{}
 func (fixedClock) Now() time.Time { return t0 }
 
 type memRepo struct {
-	mu   sync.Mutex
-	subs []challenge.Submission
+	mu    sync.Mutex
+	subs  []challenge.Submission
+	hints map[string]map[int]bool // user/course/item -> opened hints
+}
+
+func (r *memRepo) OpenHint(_ context.Context, user int64, course, item string, n int, _ time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.hints == nil {
+		r.hints = map[string]map[int]bool{}
+	}
+	k := fmt.Sprint(user, "/", course, "/", item)
+	if r.hints[k] == nil {
+		r.hints[k] = map[int]bool{}
+	}
+	r.hints[k][n] = true
+	return nil
+}
+
+func (r *memRepo) Hints(_ context.Context, user int64, course, item string) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.hints[fmt.Sprint(user, "/", course, "/", item)]), nil
 }
 
 func (r *memRepo) Create(_ context.Context, s challenge.Submission) (int64, error) {
