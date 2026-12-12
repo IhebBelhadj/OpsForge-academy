@@ -2,10 +2,25 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import type { EditorSurfaceProps } from "@/features/editor";
 import { renderRoute } from "@/test/render";
 import { fixtures, http, HttpResponse, labAttempt, server, startQuizAttempt, tutorConversation } from "@/test/server";
 
 vi.mock("@/features/lecture/highlight", () => ({ highlight: () => Promise.resolve(null) }));
+
+// jsdom cannot run Monaco: the editor is a text area on the file shown
+vi.mock("@/features/editor/editor-surface", () => ({
+  EditorSurface: ({ path, text, onEdit, readOnly }: EditorSurfaceProps) => (
+    <textarea
+      aria-label={`Edit ${path}`}
+      value={text}
+      readOnly={readOnly}
+      onChange={(e) => {
+        onEdit(path, e.target.value);
+      }}
+    />
+  ),
+}));
 
 // jsdom has no canvas for xterm: the terminal is a stand-in that connects at once and records what is typed
 const typed: string[] = [];

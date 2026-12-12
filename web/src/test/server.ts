@@ -159,7 +159,7 @@ export const fixtures = {
         time_limit_s: 60,
         tests: ["pod is ready"],
         hints: 1,
-        hints_opened: 0,
+        hints_opened: [],
         provided: {},
       },
     },
@@ -244,6 +244,56 @@ export function resetLab() {
   probes = {};
   resetWorkspace();
   tutorConversations = [];
+  challengeSubmissions = [];
+  challengeHints = 0;
+}
+
+/** first-pod's judge: files that are still the starter fail the test ("pod is ready"), others are accepted. */
+let challengeSubmissions: Schemas["Submission"][] = [];
+let challengeHints = 0;
+function judgeManifest(files: Record<string, string>, submit: boolean): Schemas["ChallengeOutcome"] {
+  const item = fixtures.items["first-pod"].challenge;
+  const ok = Object.entries(files).some(([name, text]) => text !== item.starter[name as "pod.yaml"]);
+  const base = { cases: [], output: "", seconds: submit ? 5 : 0, total: 1, passed: ok ? 1 : 0 };
+  if (!submit) {
+    return {
+      ...base,
+      verdict: "accepted",
+      passed: 1,
+      xp: 0,
+      files: Object.keys(files).map((name) => ({ name, ok: true, output: `pod/web created (server dry run)` })),
+    };
+  }
+  return {
+    ...base,
+    verdict: ok ? "accepted" : "wrong_answer",
+    xp: ok && !challengeSubmissions.some((s) => s.verdict === "accepted") ? item.xp : 0,
+    tests: [
+      {
+        name: "pod is ready",
+        status: ok ? "passed" : "failed",
+        ...(ok
+          ? {}
+          : { expectations: [{ metric: "ready.value", want: ">= 1", got: 0, passed: false, checked: true }] }),
+      },
+    ],
+    submission: challengeSubmissions.length + 1,
+  };
+}
+function challengeOperation(
+  result: Schemas["ChallengeOutcome"],
+  kind: "challenge.run" | "challenge.submit",
+): Schemas["Operation"] {
+  return {
+    id: `op-${kind}-${String(challengeSubmissions.length)}`,
+    kind,
+    subject: "k8s-intro/first-pod",
+    status: "done",
+    result,
+    error: null,
+    created_at: "2026-12-12T10:00:00Z",
+    finished_at: "2026-12-12T10:00:05Z",
+  };
 }
 
 /** The tutor: Claude Code is installed, Gemini CLI is not. A conversation is ready when first read after its start,
@@ -609,6 +659,48 @@ export const server = setupServer(
   http.delete("*/api/v1/tutor/conversations/:conversation", ({ params }) => {
     tutorConversations = tutorConversations.filter((x) => x.id !== params.conversation);
     return new HttpResponse(null, { status: 204 });
+  }),
+  http.post("*/api/v1/courses/:course/items/first-pod/runs", async ({ request }) => {
+    const { files } = (await request.json()) as Schemas["ManifestRequest"];
+    return HttpResponse.json(challengeOperation(judgeManifest(files, false), "challenge.run"), { status: 202 });
+  }),
+  http.post("*/api/v1/courses/:course/items/first-pod/submissions", async ({ request }) => {
+    const { files } = (await request.json()) as Schemas["ManifestRequest"];
+    const result = judgeManifest(files, true);
+    challengeSubmissions.unshift({
+      id: challengeSubmissions.length + 1,
+      language: "yaml",
+      files,
+      verdict: result.verdict,
+      passed: result.passed,
+      total: result.total,
+      seconds: result.seconds,
+      xp: result.xp,
+      submitted_at: "2026-12-12T10:00:00Z",
+      result,
+    });
+    return HttpResponse.json(challengeOperation(result, "challenge.submit"), { status: 202 });
+  }),
+  http.get("*/api/v1/courses/:course/items/first-pod/submissions", () =>
+    HttpResponse.json({ submissions: challengeSubmissions }),
+  ),
+  http.get("*/api/v1/courses/:course/items/first-pod/solution", () =>
+    challengeSubmissions.some((s) => s.verdict === "accepted")
+      ? HttpResponse.json({ files: { "pod.yaml": "apiVersion: v1\nkind: Pod\n" } })
+      : HttpResponse.json(
+          { type: "/problems/solution-locked", title: "The solution is locked", status: 409 },
+          { status: 409, ...problem },
+        ),
+  ),
+  http.post("*/api/v1/courses/:course/items/first-pod/hints", () => {
+    if (challengeHints >= fixtures.items["first-pod"].challenge.hints) {
+      return HttpResponse.json(
+        { type: "/problems/no-more-hints", title: "No more hints", status: 409 },
+        { status: 409, ...problem },
+      );
+    }
+    challengeHints++;
+    return HttpResponse.json({ index: challengeHints - 1, hint: "The kind is `Pod`.", hints_used: challengeHints });
   }),
   http.get("*/api/v1/courses/:course/items/:item", ({ params }) => {
     const item = (fixtures.items as Record<string, Schemas["Item"]>)[String(params.item)];

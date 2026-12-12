@@ -22,7 +22,7 @@ type Challenges interface {
 	Submissions(ctx context.Context, user int64, course, item string) ([]challenge.Submission, error)
 	Solution(ctx context.Context, user int64, course, item string) (map[string]string, error)
 	OpenHint(ctx context.Context, user int64, course, item string) (int, string, error)
-	HintsOpened(ctx context.Context, user int64, course, item string) (int, error)
+	HintsOpened(ctx context.Context, user int64, course, item string) ([]string, error)
 }
 
 // challengeProblem maps a challenge error to its problem document (status 0: not a domain error; catalog.ErrNotFound

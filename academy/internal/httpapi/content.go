@@ -142,11 +142,14 @@ func (s *server) GetItem(ctx context.Context, req GetItemRequestObject) (GetItem
 		if provided == nil {
 			provided = map[string]string{}
 		}
-		opened := 0
+		opened := []string{}
 		if user, err := userID(ctx); err == nil && s.deps.Challenges != nil {
 			if opened, err = s.deps.Challenges.HintsOpened(ctx, user, req.Course, req.Item); err != nil {
 				return nil, err
 			}
+		}
+		if opened == nil {
+			opened = []string{} // a challenge without hints
 		}
 		out.Challenge = &ChallengeView{Difficulty: ChallengeViewDifficulty(c.Difficulty), Xp: c.XP,
 			Needs: strs(c.Needs), Statement: resolve(c.Statement), Files: strs(c.Files), Starter: starter,

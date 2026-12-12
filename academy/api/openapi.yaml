@@ -1381,7 +1381,9 @@ components:
         time_limit_s: { type: integer }
         tests: { $ref: "#/components/schemas/Strings", description: The test cases' names }
         hints: { type: integer, description: How many hints there are }
-        hints_opened: { type: integer, description: How many the learner opened (openChallengeHint) }
+        hints_opened:
+          $ref: "#/components/schemas/Strings"
+          description: The hints the learner opened (openChallengeHint), in order; Markdown
         code: { $ref: "#/components/schemas/CodeChallengeView" }
     CodeChallengeView:
       type: object

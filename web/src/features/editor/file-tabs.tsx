@@ -7,12 +7,15 @@ export function FileTabs({
   files,
   active,
   dirty,
+  provided,
   onPick,
   children,
 }: {
   files: string[];
   active: string;
   dirty?: Set<string>;
+  /** Files shown read-only (a challenge brings them). */
+  provided?: Set<string>;
   onPick: (file: string) => void;
   children?: React.ReactNode;
 }) {
@@ -25,6 +28,7 @@ export function FileTabs({
             type="button"
             role="tab"
             aria-selected={f === active}
+            aria-label={provided?.has(f) ? `${f} (provided)` : undefined}
             onClick={() => {
               onPick(f);
             }}
@@ -37,6 +41,7 @@ export function FileTabs({
           >
             <FileCode aria-hidden className="size-3.5" />
             {f}
+            {provided?.has(f) ? <span className="font-normal text-ink-soft">{" (provided)"}</span> : null}
             {dirty?.has(f) ? <span aria-label="unsaved" className="size-2 rounded-full bg-ink" /> : null}
           </button>
         ))}
