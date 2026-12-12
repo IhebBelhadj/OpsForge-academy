@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/lab"
+	"github.com/IhebBelhadj/opsforge-academy/academy/internal/livelab"
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/opsforgeapi"
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/terminal"
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/workspace"
@@ -24,6 +25,7 @@ func real(t *testing.T) *opsforgeapi.Client {
 	if url == "" || tokenFile == "" {
 		t.Skip("no OpsForge API: set ACADEMY_OPSFORGE_URL and ACADEMY_OPSFORGE_TOKEN_FILE")
 	}
+	livelab.Lock(t) // one package's live tests at a time: OpsForge runs one lab job at a time
 	c, err := opsforgeapi.New(url, opsforgeapi.TokenFile(tokenFile), 30*time.Second, 2*time.Minute)
 	if err != nil {
 		t.Fatal(err)
@@ -85,7 +87,12 @@ func TestRealOpsForge(t *testing.T) {
 func liveSandbox(t *testing.T, c *opsforgeapi.Client, req lab.SandboxRequest) lab.Sandbox {
 	t.Helper()
 	ctx := context.Background()
+	// a sandbox with faults (another package's live test) runs alone: wait for it
 	pending, err := c.Sandboxes().Create(ctx, req)
+	for deadline := time.Now().Add(15 * time.Minute); errors.Is(err, lab.ErrBusy) && time.Now().Before(deadline); {
+		time.Sleep(5 * time.Second)
+		pending, err = c.Sandboxes().Create(ctx, req)
+	}
 	if errors.Is(err, lab.ErrLabDown) {
 		t.Skipf("the lab is down (sandboxes need it): %v", err)
 	}

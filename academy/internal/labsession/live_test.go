@@ -15,6 +15,7 @@ import (
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/compiler"
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/lab"
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/labsession"
+	"github.com/IhebBelhadj/opsforge-academy/academy/internal/livelab"
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/opsforgeapi"
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/platform"
 )
@@ -202,6 +203,7 @@ func liveClient(t *testing.T) *opsforgeapi.Client {
 	if url == "" || tokenFile == "" {
 		t.Skip("no OpsForge API: set ACADEMY_OPSFORGE_URL and ACADEMY_OPSFORGE_TOKEN_FILE")
 	}
+	livelab.Lock(t) // one package's live tests at a time: OpsForge runs one lab job at a time
 	c, err := opsforgeapi.New(url, opsforgeapi.TokenFile(tokenFile), 30*time.Second, 20*time.Minute)
 	if err != nil {
 		t.Fatal(err)
