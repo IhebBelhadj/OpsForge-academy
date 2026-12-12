@@ -44,8 +44,15 @@ type object struct {
 		Namespace *string `yaml:"namespace"`
 	} `yaml:"metadata"`
 	Spec struct {
-		Type string `yaml:"type"`
+		Type           string   `yaml:"type"`
+		ExternalIPs    []string `yaml:"externalIPs"`
+		LoadBalancerIP string   `yaml:"loadBalancerIP"`
 	} `yaml:"spec"`
+	Rules []struct {
+		APIGroups []string `yaml:"apiGroups"`
+		Resources []string `yaml:"resources"`
+		Verbs     []string `yaml:"verbs"`
+	} `yaml:"rules"`
 	RoleRef struct {
 		Kind string `yaml:"kind"`
 	} `yaml:"roleRef"`
@@ -75,12 +82,45 @@ func objects(name, text string) ([]object, error) {
 			return nil, fmt.Errorf("%w: %s: each document is an object (apiVersion, kind, metadata)",
 				ErrInvalidManifest, name)
 		}
+		if err := plain(node.Content[0]); err != nil {
+			return nil, fmt.Errorf("%w: %s: %s", ErrInvalidManifest, name, err.Error())
+		}
+		for i := 0; i < len(node.Content[0].Content); i += 2 {
+			if node.Content[0].Content[i].Value == "items" { // kubectl applies the items of anything with a list
+				return nil, fmt.Errorf("%w: %s: a document with items is a list: write each object as a document "+
+					"of its own", ErrInvalidManifest, name)
+			}
+		}
 		var o object
 		if err := node.Decode(&o); err != nil {
 			return nil, fmt.Errorf("%w: %s: %s", ErrInvalidManifest, name, err.Error())
 		}
 		out = append(out, o)
 	}
+}
+
+// plain refuses what kubectl's YAML reading (goyaml.v2, where a later merge key overrides) and this one's could
+// disagree on: merge keys anywhere; and the grader's name (Cap) as any value, so no object refers to its account.
+func plain(n *yaml.Node) error {
+	if n.Kind == yaml.ScalarNode && n.Value == Cap {
+		return fmt.Errorf("%s is the grader's name", Cap)
+	}
+	if n.Kind == yaml.MappingNode {
+		for i := 0; i < len(n.Content); i += 2 {
+			if k := n.Content[i]; k.Tag == "!!merge" || k.Value == "<<" {
+				return errors.New("YAML merge keys (<<) are not allowed: write the keys out")
+			}
+		}
+	}
+	for _, c := range n.Content {
+		if err := plain(c); err != nil {
+			return err
+		}
+	}
+	if n.Alias != nil {
+		return plain(n.Alias)
+	}
+	return nil
 }
 
 // Guard checks a learner's files before anything runs: only the challenge's files, each within MaxManifestFile and
@@ -139,8 +179,24 @@ func guardObject(o object) error {
 		return fmt.Errorf("the name %s is the grader's", Cap)
 	case o.Kind == "Service" && o.Spec.Type != "" && o.Spec.Type != "ClusterIP":
 		return fmt.Errorf("Service type %s is not allowed: use ClusterIP (the default)", o.Spec.Type)
+	case o.Kind == "Service" && len(o.Spec.ExternalIPs) > 0:
+		return errors.New("Service externalIPs are not allowed: they would take traffic of the whole lab")
+	case o.Kind == "Service" && o.Spec.LoadBalancerIP != "":
+		return errors.New("Service loadBalancerIP is not allowed: use ClusterIP (the default)")
 	case o.Kind == "RoleBinding" && o.RoleRef.Kind != "Role":
 		return errors.New("a RoleBinding here binds a Role of the namespace, not a ClusterRole")
+	}
+	for _, rule := range o.Rules {
+		for _, res := range rule.Resources {
+			if res == "*" || res == "namespaces" || strings.HasPrefix(res, "namespaces/") {
+				return fmt.Errorf("a Role here may not grant %q: name the resources of the namespace it needs", res)
+			}
+		}
+		for _, v := range rule.Verbs {
+			if v == "escalate" || v == "bind" || v == "impersonate" {
+				return fmt.Errorf("a Role here may not grant %q", v)
+			}
+		}
 	}
 	for _, s := range o.Subjects {
 		if s.Namespace != "" {
@@ -175,7 +231,9 @@ func runStep(name, cmd string) json.RawMessage { return step(name, "run", map[st
 func quote(name string) string { return "'" + strings.ReplaceAll(name, "'", `'\''`) + "'" }
 
 // capManifest is the cap of every challenge namespace: default limits and requests for containers that set none, a
-// largest container, and a namespace total (spec: memory 512 Mi of limits).
+// largest container, and a namespace total (spec: memory 512 Mi of limits; CPU and disk bounded too: the lab is the
+// host's budget); and the learner's identity: the account the learner's files are applied as, the namespace's
+// admin only (no cluster-scoped object, no namespace label, Roles within its own rights).
 const capManifest = `apiVersion: v1
 kind: LimitRange
 metadata:
@@ -183,10 +241,12 @@ metadata:
 spec:
   limits:
     - type: Container
-      default: {memory: 128Mi, cpu: 250m}
-      defaultRequest: {memory: 32Mi, cpu: 25m}
+      default: {memory: 128Mi, cpu: 250m, ephemeral-storage: 256Mi}
+      defaultRequest: {memory: 32Mi, cpu: 25m, ephemeral-storage: 64Mi}
       max:
         memory: 256Mi
+        cpu: 500m
+        ephemeral-storage: 1Gi
 ---
 apiVersion: v1
 kind: ResourceQuota
@@ -197,9 +257,34 @@ spec:
     pods: "8"
     limits.memory: 512Mi
     requests.memory: 256Mi
+    limits.cpu: "2"
+    requests.cpu: "1"
+    limits.ephemeral-storage: 2Gi
     services: "6"
     persistentvolumeclaims: "2"
+    requests.storage: 2Gi
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: academy-cap
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: academy-cap
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: admin
+subjects:
+  - kind: ServiceAccount
+    name: academy-cap
 `
+
+// asLearner is kubectl acting as the learner's account (capManifest) in the sandbox's namespace.
+const asLearner = "opsforge kubectl --as=system:serviceaccount:${ns}:" + Cap
 
 // CapSteps are the grader's setup before the challenge's own: Pod Security baseline on the namespace, then the cap.
 func CapSteps() []json.RawMessage {
@@ -213,7 +298,7 @@ func CapSteps() []json.RawMessage {
 func DryRunSteps(d Def) []json.RawMessage {
 	out := make([]json.RawMessage, len(d.Files))
 	for i, f := range d.Files {
-		out[i] = runStep(fmt.Sprintf("dry-%d", i), "opsforge kubectl apply --dry-run=server -f "+quote(f))
+		out[i] = runStep(fmt.Sprintf("dry-%d", i), asLearner+" apply --dry-run=server -f "+quote(f))
 	}
 	return out
 }
@@ -224,18 +309,18 @@ func ApplySteps(d Def) []json.RawMessage {
 	for i, f := range d.Files {
 		args[i] = "-f " + quote(f)
 	}
-	return []json.RawMessage{runStep("apply", "opsforge kubectl apply "+strings.Join(args, " "))}
+	return []json.RawMessage{runStep("apply", asLearner+" apply "+strings.Join(args, " "))}
 }
 
 // readyCmd succeeds when every Deployment and StatefulSet has all its replicas ready and updated, every DaemonSet
-// its pods ready, and every pod that no Job owns is Ready.
+// its pods ready, and every pod that no Job owns is Ready or has succeeded (a bare pod that ran to completion).
 const readyCmd = `set -o pipefail
 opsforge kubectl get deployments,statefulsets -o jsonpath='{range .items[*]}{.spec.replicas}|{.status.readyReplicas}|{.status.updatedReplicas}{"\n"}{end}' |
   awk -F'|' 'NF { if ($1+0 != $2+0 || $1+0 != $3+0) bad = 1 } END { exit bad }' &&
 opsforge kubectl get daemonsets -o jsonpath='{range .items[*]}{.status.desiredNumberScheduled}|{.status.numberReady}{"\n"}{end}' |
   awk -F'|' 'NF { if ($1+0 != $2+0) bad = 1 } END { exit bad }' &&
-opsforge kubectl get pods -o jsonpath='{range .items[*]}{.metadata.ownerReferences[0].kind}|{.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}' |
-  awk -F'|' 'NF { if ($1 != "Job" && $2 != "True") bad = 1 } END { exit bad }'`
+opsforge kubectl get pods -o jsonpath='{range .items[*]}{.metadata.ownerReferences[0].kind}|{.status.conditions[?(@.type=="Ready")].status}|{.status.phase}{"\n"}{end}' |
+  awk -F'|' 'NF { if ($1 != "Job" && $2 != "True" && $3 != "Succeeded") bad = 1 } END { exit bad }'`
 
 // ReadySteps wait, at most the challenge's time limit, until what was applied is ready (a wait_until named ready).
 func ReadySteps(d Def) []json.RawMessage {

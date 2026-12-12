@@ -12,7 +12,11 @@ OpsForge range it supports (its API contract: `academy/contract/PINNED`). Histor
   challenge does not name, over 64 KiB); every sandbox is capped (Pod Security `baseline`, LimitRange and
   ResourceQuota `academy-cap`). Run = a server dry run per file with kubectl's words; Submit = apply, wait until
   ready within `time_limit` (else the pods and events), then each test's action and probe. Verdicts `accepted`,
-  `wrong_answer`, `invalid_manifest`, `time_limit_exceeded`, `error` (not recorded). Challenges get `setup` and
+  `wrong_answer`, `invalid_manifest`, `time_limit_exceeded`, `error` (not recorded). Learner files are applied as a
+  ServiceAccount that is only the namespace's admin (the API server, not the guard, is the boundary: the final
+  review found YAML merge keys and `items` lists that slipped a ClusterRoleBinding past the guard, and a Role that
+  could relabel its namespace; all closed, the account checked live); CPU and ephemeral storage are capped; one
+  run or submission per learner at a time. Challenges get `setup` and
   `provided/` files (shown read-only), submissions keep their files (migration 00003), and hints work for both kinds
   with the labs' XP rule (`POST .../hints`; the opened texts come back with the item). Needs OpsForge 1.3.0
   (contract minor 3: named run steps return their output; `MinMinor` 3). The web page runs on the API (no mock

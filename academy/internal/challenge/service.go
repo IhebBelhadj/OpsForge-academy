@@ -9,6 +9,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/catalog"
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/lab"
@@ -39,12 +40,16 @@ type Service struct {
 	ops       Operations
 	events    Publisher
 	clock     platform.Clock
+
+	mu      sync.Mutex
+	judging map[int64]bool // learners with a run or a submission being judged: one each at a time
 }
 
 // NewService judges on sandboxes and reads challenges through content.
 func NewService(repo Repo, content Content, sandboxes Sandboxes, ops Operations, events Publisher,
 	clock platform.Clock) *Service {
-	return &Service{repo: repo, content: content, sandboxes: sandboxes, ops: ops, events: events, clock: clock}
+	return &Service{repo: repo, content: content, sandboxes: sandboxes, ops: ops, events: events, clock: clock,
+		judging: map[int64]bool{}}
 }
 
 // Outcome is a run's or a submission's operation result: the verdict, and the submission it recorded (submissions
@@ -124,15 +129,20 @@ func (s *Service) start(ctx context.Context, user int64, course, item, language,
 	if err != nil {
 		return operations.Operation{}, err
 	}
+	release, err := s.claim(user)
+	if err != nil {
+		return operations.Operation{}, err
+	}
 	pending, err := s.sandboxes.Create(ctx, lab.SandboxRequest{
 		Kind: "challenge", Label: fmt.Sprintf("challenge %s/%s, %s, user %d", course, item, language, user),
 		Requires:  lab.Requires{Needs: []string{"k3s"}, Runtimes: []string{lang.Runtime}},
 		Namespace: true, Files: files, ExpiresAfter: SandboxExpiry,
 	})
 	if err != nil {
+		release()
 		return operations.Operation{}, refusal(err)
 	}
-	return s.operate(ctx, user, kind, course, ref, d, pending, submit, Submission{Language: language, Code: code},
+	return s.operate(ctx, user, kind, course, ref, d, pending, submit, release, Submission{Language: language, Code: code},
 		func(ctx context.Context) Result {
 			res := s.judge(ctx, d, cases, pending, steps, submit)
 			res.Language = language
@@ -143,10 +153,11 @@ func (s *Service) start(ctx context.Context, user int64, course, item, language,
 // operate runs judge as the operation of a run or a submission (the sandbox pending), records a judged submission
 // (sub: what was submitted) and deletes the sandbox when the operation cannot start.
 func (s *Service) operate(ctx context.Context, user int64, kind, course string, ref catalog.ItemRef, d Def,
-	pending lab.Pending, submit bool, sub Submission, judge func(ctx context.Context) Result) (operations.Operation,
-	error) {
+	pending lab.Pending, submit bool, release func(), sub Submission, judge func(ctx context.Context) Result) (
+	operations.Operation, error) {
 	item := ref.ID
 	op, err := s.ops.Start(ctx, user, kind, course+"/"+item, func(ctx context.Context) (any, error) {
+		defer release()
 		res := judge(ctx)
 		out := Outcome{Result: res}
 		if !submit || res.Verdict == Error {
@@ -161,10 +172,30 @@ func (s *Service) operate(ctx context.Context, user int64, kind, course string, 
 		return out, nil
 	})
 	if err != nil {
+		release()
 		_, _ = s.sandboxes.Delete(context.WithoutCancel(ctx), pending.Sandbox)
 		return operations.Operation{}, err
 	}
 	return op, nil
+}
+
+// claim marks user's run or submission as being judged until release (ErrBusy while another is): each one holds a
+// sandbox on the shared lab.
+func (s *Service) claim(user int64) (release func(), err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.judging[user] {
+		return nil, fmt.Errorf("%w: your previous run or submission is still being judged", ErrBusy)
+	}
+	s.judging[user] = true
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			delete(s.judging, user)
+		})
+	}, nil
 }
 
 // RunFiles checks a manifest challenge's files with a server dry run each (202: the operation's result is an
@@ -201,15 +232,20 @@ func (s *Service) startManifest(ctx context.Context, user int64, course, item st
 	if submit {
 		kind = OpSubmit
 	}
+	release, err := s.claim(user)
+	if err != nil {
+		return operations.Operation{}, err
+	}
 	pending, err := s.sandboxes.Create(ctx, lab.SandboxRequest{
 		Kind: "challenge", Label: fmt.Sprintf("challenge %s/%s, manifests, user %d", course, item, user),
 		Requires: lab.Requires{Needs: needs}, Namespace: true, Files: workspace, ExpiresAfter: SandboxExpiry,
 		Setup: append(CapSteps(), d.Setup...),
 	})
 	if err != nil {
+		release()
 		return operations.Operation{}, refusal(err)
 	}
-	return s.operate(ctx, user, kind, course, ref, d, pending, submit, Submission{Language: LanguageYAML, Files: files},
+	return s.operate(ctx, user, kind, course, ref, d, pending, submit, release, Submission{Language: LanguageYAML, Files: files},
 		func(ctx context.Context) Result { return s.judgeManifest(ctx, d, pending, submit) })
 }
 

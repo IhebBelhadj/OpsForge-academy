@@ -129,6 +129,7 @@ type sandboxes struct {
 	judge   func(files map[string]string) lab.RunResult
 	act     func(names []string) (lab.RunResult, error)
 	probe   func(n int) (lab.ProbeResult, error)
+	await   func() // called while the sandbox is awaited, inside the operation
 }
 
 // names are the steps' names (or their kind when unnamed).
@@ -166,6 +167,9 @@ func (s *sandboxes) Create(_ context.Context, req lab.SandboxRequest) (lab.Pendi
 }
 
 func (s *sandboxes) Await(context.Context, lab.Pending) (lab.Sandbox, error) {
+	if s.await != nil {
+		s.await()
+	}
 	return lab.Sandbox{ID: "sb1", Status: lab.SandboxReady}, nil
 }
 
@@ -561,5 +565,42 @@ func TestWrongKind(t *testing.T) {
 	}
 	if _, err := w.svc.RunFiles(ctx, 1, "dsa", "intro", podFiles); !errors.Is(err, challenge.ErrNotACodeChallenge) {
 		t.Fatalf("a lecture: %v", err)
+	}
+}
+
+func TestOneChallengeAtATimePerLearner(t *testing.T) {
+	w := newWorld()
+	cluster(w, 0, "", true)
+	ctx := context.Background()
+	var meanwhile []error
+	w.boxes.await = func() {
+		w.boxes.await = nil // the inner calls run normally
+		_, err := w.svc.SubmitFiles(ctx, 1, "dsa", "pods", podFiles)
+		meanwhile = append(meanwhile, err)
+		_, err = w.svc.Run(ctx, 1, "dsa", "two-sum", "python", "def two_sum(n, t): ...")
+		meanwhile = append(meanwhile, err)
+		_, err = w.svc.RunFiles(ctx, 2, "dsa", "pods", podFiles) // another learner
+		meanwhile = append(meanwhile, err)
+	}
+	if _, err := w.svc.RunFiles(ctx, 1, "dsa", "pods", podFiles); err != nil {
+		t.Fatal(err)
+	}
+	if len(meanwhile) != 3 || !errors.Is(meanwhile[0], challenge.ErrBusy) || !errors.Is(meanwhile[1], challenge.ErrBusy) ||
+		meanwhile[2] != nil {
+		t.Fatalf("while one runs: %v", meanwhile)
+	}
+	if len(w.boxes.created) != 2 {
+		t.Fatalf("refused requests made sandboxes: %d", len(w.boxes.created))
+	}
+	if _, err := w.svc.SubmitFiles(ctx, 1, "dsa", "pods", podFiles); err != nil {
+		t.Fatalf("after it ended: %v", err)
+	}
+	w.boxes.refuse = challenge.ErrOffline
+	if _, err := w.svc.RunFiles(ctx, 1, "dsa", "pods", podFiles); err == nil {
+		t.Fatal("refused")
+	}
+	w.boxes.refuse = nil
+	if _, err := w.svc.RunFiles(ctx, 1, "dsa", "pods", podFiles); err != nil {
+		t.Fatalf("after a refusal: %v", err)
 	}
 }
