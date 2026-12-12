@@ -1,0 +1,22 @@
+title: Find me by name
+difficulty: easy
+minutes: 10
+xp: 50
+needs: [k3s]
+statement: |
+  A Deployment `web` (label `app: web`, port 80) is already running. Expose it with a Service named `web`.
+files: [svc.yaml]
+time_limit: 60s
+setup:
+  - run: { cmd: "opsforge kubectl apply -f web.yaml" }
+tests:
+  - name: the Service has endpoints
+    probe:
+      steps:
+        - run:
+            cmd: >-
+              opsforge kubectl -n ${ns} get endpointslices -l kubernetes.io/service-name=web
+              -o jsonpath='{range .items[*].endpoints[*]}x{end}' | wc -c
+          name: endpoints
+      expect: { endpoints.value: ">= 1" }
+hints: [A Service finds its pods with a selector.]

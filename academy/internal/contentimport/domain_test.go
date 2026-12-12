@@ -55,8 +55,9 @@ func TestEntriesFlattenTheBundle(t *testing.T) {
 	want := []string{
 		"pack demo", "course k8s-intro",
 		"item k8s-intro/what-is-a-pod", "item k8s-intro/pods-check", "item k8s-intro/meet-the-cluster",
-		"item k8s-intro/first-pod",
-		"lecture k8s-intro/what-is-a-pod", "quiz k8s-intro/pods-check", "challenge k8s-intro/first-pod",
+		"item k8s-intro/first-pod", "item k8s-intro/find-me",
+		"lecture k8s-intro/what-is-a-pod", "quiz k8s-intro/pods-check", "challenge k8s-intro/find-me",
+		"challenge k8s-intro/first-pod",
 		"lab meet-the-cluster", "badge intro-done",
 	}
 	if !slices.Equal(keys, want) {

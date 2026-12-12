@@ -73,15 +73,16 @@ func (p *problems) messages(stepErrs map[int][]string) []string {
 
 // Defaults of the pack formats (as Phase 10 had them; docs/courses/content-model.md).
 const (
-	defaultHintPenalty = 0.1
-	defaultXP          = 100
-	quizPass           = 70
-	quizXP             = 20
-	challengeXP        = 100
-	challengeTimeLimit = 120
-	codeChallengeXP    = 50
-	codeTimeLimit      = 10
-	codeMaxTimeLimit   = 60 // OpsForge's longest program step
+	defaultHintPenalty   = 0.1
+	defaultXP            = 100
+	quizPass             = 70
+	quizXP               = 20
+	challengeXP          = 100
+	challengeTimeLimit   = 120
+	codeChallengeXP      = 50
+	codeTimeLimit        = 10
+	codeMaxTimeLimit     = 60  // OpsForge's longest program step
+	manifestMaxTimeLimit = 300 // a judging sandbox should not wait longer for the learner's pods
 )
 
 // checks are a lab step's check types; each returns its argument's errors and queues its steps.
@@ -404,10 +405,24 @@ func challengeErrors(ch map[string]any, at string, p *problems) {
 		return
 	}
 	starter := ch["starter"].(map[string]any)
+	solution, _ := ch["solution"].(map[string]any)
+	provided, _ := ch["provided"].(map[string]any)
 	for _, f := range stringList(ch["files"]) {
 		if _, ok := starter[f]; !ok {
 			p.add("%sfiles: %s is not in starter/", at, f)
 		}
+		if _, ok := solution[f]; !ok {
+			p.add("%ssolution/: %s is missing", at, f)
+		}
+		if _, ok := provided[f]; ok {
+			p.add("%sprovided/%s is also a learner file", at, f)
+		}
+	}
+	if t, ok := durationS(get(ch, "time_limit", nil)).(int); ok && t > manifestMaxTimeLimit {
+		p.add("%stime_limit is at most %ds", at, manifestMaxTimeLimit)
+	}
+	if setup, ok := stepList(ch["setup"]); ok && len(setup) > 0 {
+		p.steps(at+"setup: ", lab.StepSet{Steps: setup, NoFaults: true})
 	}
 	for _, t := range ch["tests"].([]any) {
 		test := t.(map[string]any)

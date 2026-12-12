@@ -69,8 +69,8 @@ func TestCourses(t *testing.T) {
 	}
 	c := got[0]
 	if c.ID != "k8s-intro" || c.Pack != "demo" || c.Title != "Kubernetes introduction" || c.Level != "beginner" ||
-		c.Minutes != 33 || c.Items != 4 || c.Sections != 1 ||
-		c.Counts != (catalog.ItemCounts{Lecture: 1, Quiz: 1, Lab: 1, Challenge: 1}) || c.Badge == nil || *c.Badge != "intro-done" || c.Layout != nil {
+		c.Minutes != 43 || c.Items != 5 || c.Sections != 1 ||
+		c.Counts != (catalog.ItemCounts{Lecture: 1, Quiz: 1, Lab: 1, Challenge: 2}) || c.Badge == nil || *c.Badge != "intro-done" || c.Layout != nil {
 		t.Fatalf("%+v", c)
 	}
 }
@@ -80,7 +80,7 @@ func TestCourseHasItsSectionsInOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Hash != "72236239ee5cafca" || len(c.Outcomes) != 2 || len(c.Sections) != 1 || c.Sections[0].Title != "Pods" {
+	if c.Hash != "b3d542b56ecd0d9c" || len(c.Outcomes) != 2 || len(c.Sections) != 1 || c.Sections[0].Title != "Pods" {
 		t.Fatalf("%+v", c)
 	}
 	var types []string
@@ -90,7 +90,7 @@ func TestCourseHasItsSectionsInOrder(t *testing.T) {
 			t.Errorf("item %s refers to %q", it.ID, it.Ref)
 		}
 	}
-	if strings.Join(types, " ") != "what-is-a-pod:lecture pods-check:quiz meet-the-cluster:lab first-pod:challenge" {
+	if strings.Join(types, " ") != "what-is-a-pod:lecture pods-check:quiz meet-the-cluster:lab first-pod:challenge find-me:challenge" {
 		t.Fatal(types)
 	}
 }

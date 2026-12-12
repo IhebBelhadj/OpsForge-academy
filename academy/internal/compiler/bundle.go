@@ -344,6 +344,7 @@ func courseEntries(c *course, position int, labItems map[string]map[string]any) 
 			"minutes": ch["minutes"], "xp": get(ch, "xp", challengeXP), "needs": get(ch, "needs", []any{}),
 			"statement": ch["statement"], "files": ch["files"], "starter": ch["starter"], "solution": ch["solution"],
 			"time_limit_s": or(durationS(get(ch, "time_limit", nil)), challengeTimeLimit), "tests": tests,
+			"setup": get(ch, "setup", []any{}), "provided": get(ch, "provided", map[string]any{}),
 			"hints": get(ch, "hints", []any{}), "content_hash": hash}
 		challenges = append(challenges, e)
 		byKind["challenge"][chid] = e

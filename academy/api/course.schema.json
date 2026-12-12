@@ -174,6 +174,8 @@
         "statement": { "$ref": "#/$defs/text" },
         "files": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/path" } },
         "time_limit": { "$ref": "#/$defs/duration" },
+        "setup": { "$comment": "applied by the grader before the learner's files (e.g. provided objects)", "$ref": "#/$defs/steps" },
+        "provided": { "$comment": "provided/: files the grader brings, shown read-only", "type": "object", "additionalProperties": { "type": "string" } },
         "tests": {
           "type": "array",
           "minItems": 1,

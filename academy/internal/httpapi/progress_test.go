@@ -28,7 +28,7 @@ func TestCompletingALectureShowsInTheCourseProgress(t *testing.T) {
 
 	rec = get(t, b, "/api/v1/courses/k8s-intro/progress", "/api/v1/courses/{course}/progress")
 	p := decode[httpapi.CourseProgress](t, rec.Body.Bytes())
-	if p.Completed != 1 || p.Total != 4 || p.Complete || p.Resume == nil || *p.Resume != "pods-check" ||
+	if p.Completed != 1 || p.Total != 5 || p.Complete || p.Resume == nil || *p.Resume != "pods-check" ||
 		p.Items[0].Status != "completed" {
 		t.Fatalf("%s", rec.Body)
 	}
