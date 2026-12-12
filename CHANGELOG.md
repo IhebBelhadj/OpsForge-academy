@@ -6,6 +6,21 @@ OpsForge range it supports (its API contract: `academy/contract/PINNED`). Histor
 
 ## Unreleased
 
+- **Manifest challenges graded (2026-12-12):** Kubernetes challenges (the default kind) are judged on OpsForge,
+  deterministically (no agent). A guard refuses what a learner may not submit before any sandbox exists
+  (cluster-scoped kinds, `metadata.namespace`, non-ClusterIP Services, Ingress, cross-namespace bindings, files the
+  challenge does not name, over 64 KiB); every sandbox is capped (Pod Security `baseline`, LimitRange and
+  ResourceQuota `academy-cap`). Run = a server dry run per file with kubectl's words; Submit = apply, wait until
+  ready within `time_limit` (else the pods and events), then each test's action and probe. Verdicts `accepted`,
+  `wrong_answer`, `invalid_manifest`, `time_limit_exceeded`, `error` (not recorded). Challenges get `setup` and
+  `provided/` files (shown read-only), submissions keep their files (migration 00003), and hints work for both kinds
+  with the labs' XP rule (`POST .../hints`; the opened texts come back with the item). Needs OpsForge 1.3.0
+  (contract minor 3: named run steps return their output; `MinMinor` 3). The web page runs on the API (no mock
+  left); e2e covers Run, an invalid submission, an accepted one and the solution on the fake OpsForge. **Verified on
+  the live lab** (`TestThePacksManifestChallenges`, the demo's `first-pod` and `find-me`): Run 7-15 s, an accepted
+  Submit 16-19 s (ready in 3-7 s), a refused one 7-12 s; both starters `invalid_manifest`; a privileged pod refused
+  by Pod Security; 0 sandboxes left; `make check` green against the real API.
+
 - **Coding challenges (2026-10-29):** LeetCode-style problems (`kind: code`): one function in Python, JavaScript or
   Go, judged on sample and hidden cases in a pod on the lab through OpsForge's `program` step (contract minor 2,
   OpsForge 1.2.0 or later: `MinMinor` raised). Run (examples) and Submit (every case, recorded, XP once, completes

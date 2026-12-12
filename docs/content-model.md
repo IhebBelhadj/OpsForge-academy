@@ -113,8 +113,10 @@ xp: 150
 needs: [k3s]
 statement: |
   Markdown: what to build, constraints, an example of the expected `kubectl get` output.
-files: [web.yaml]                # starter/ files opened in the editor, in this order
-time_limit: 120s                 # pods must be Ready within this after apply
+files: [web.yaml]                # starter/ files opened in the editor, in this order (solution/ has each)
+time_limit: 120s                 # pods must be Ready within this after apply (at most 300 s)
+setup:                           # optional: steps run in the sandbox before the learner's files (probe rules:
+  - run: { cmd: "opsforge kubectl apply -f db.yaml" }   # no faults); provided/ files are in its workspace
 tests:                           # one entry = one "test case" on the Result tab
   - name: 3 replicas ready
     probe:
@@ -129,12 +131,25 @@ tests:                           # one entry = one "test case" on the Result tab
 hints: [ ... ]                   # same hint/XP rules as labs
 ```
 
-- **Run**: `apply` with `dry_run: server` for every workspace file (plus schema validation in the browser).
-- **Submit**: create a challenge sandbox on OpsForge (the submitted files, the challenge's requirements), apply the
-  files, wait for readiness within `time_limit`, run each test's `action` then `probe` in it (sandbox
-  `actions`/`probes`), record per-test verdicts, delete the sandbox.
-- Verdicts: `accepted`, `wrong_answer`, `invalid_manifest`, `time_limit_exceeded`, `error` (OpsForge failure or
-  refusal, not counted).
+`provided/` (optional) holds files the challenge brings: applied by its `setup`, shown read-only beside the learner's
+(never a name in `files`). Judging is deterministic, in `internal/challenge` (`manifest.go`):
+
+- **Guard** (before any sandbox; 422 `/problems/invalid-manifest`): only the challenge's `files`, each at most
+  64 KiB of YAML; namespaced kinds only (`allowedKinds`: workloads, Services, ConfigMaps, Secrets, PVCs, Roles,
+  RoleBindings, NetworkPolicies, ...), no `metadata.namespace`, Services `ClusterIP` only, no Ingress, RoleBindings to
+  a Role only and no subject namespace, no object named `academy-cap`, none clashing with a provided object.
+- **Sandbox** per Run or Submit: `requires.needs` (default `[k3s]`), `namespace: auto`, the learner's files plus
+  `provided/`, setup = the cap (Pod Security `baseline` on the namespace, a LimitRange and a ResourceQuota
+  `academy-cap`) then the challenge's `setup`; deleted on every path.
+- **Run**: `kubectl apply --dry-run=server -f <file>` per file (steps `dry-<i>`); each file's `ok` and kubectl's words.
+- **Submit**: `apply` every file, then wait until the namespace's Deployments, StatefulSets, DaemonSets and Pods are
+  ready within `time_limit` (`ready`); not ready = the pods and the last events (`diagnose`) and
+  `time_limit_exceeded`; else each test's `action` then its `probe`, stopping at the first failure (later tests
+  `not_run`; a failed test shows its expectations, never its steps).
+- Verdicts: `accepted`, `wrong_answer` (a test failed), `invalid_manifest` (refused by the guard, the API server or
+  Pod Security), `time_limit_exceeded`, `error` (OpsForge failure or refusal, not recorded). Seconds = apply + ready.
+- Hints (both kinds): `POST .../hints` opens the next one; the first accepted submission earns
+  `round-half-even(xp * max(0.5, 1 - hint_penalty * hints opened))` (the labs' rule; the pack's `hint_penalty`).
 - Grader actions and probes follow the lab rule: they may change only the challenge namespace.
 
 ### Coding challenges (`kind: code`)
@@ -271,13 +286,13 @@ operations   operations(id, user_id, kind, subject, status, result, error, creat
 |---|---|
 | `POST /sessions` · `GET /me` | sign the local user in (cookie); user, CSRF token, XP, badge counts, running lab, resume item |
 | `GET /courses` · `GET /courses/{course}` | catalogue; course page with sections, items, statuses, requirement check against the lab |
-| `GET /courses/{course}/items/{item}` | the item (lecture Markdown; quiz: pass mark, limit, question count, the questions come with an attempt; lab view without probes; challenge without solution or test probes; hint counts, not texts) |
+| `GET /courses/{course}/items/{item}` | the item (lecture Markdown; quiz: pass mark, limit, question count, the questions come with an attempt; lab view without probes; challenge without solution, setup or test probes, with its provided files and the hints the learner opened; hint counts, not texts) |
 | `GET /progress` · `GET /courses/{course}/progress` | statuses (stale), completion, resume item |
 | `POST /courses/{course}/items/{item}/complete` · `POST .../visit` | complete a lecture; record the item opened (resume point) |
 | `GET/PUT /courses/{course}/items/{item}/notes` | notes |
 | `POST/GET /courses/{course}/items/{item}/quiz-attempts` · `GET /quiz-attempts/{id}` · `POST /quiz-attempts/{id}/submit` | start (draw, deadline), list, read and submit a quiz; per-question results |
 | `POST /labs/{lab}/attempts` (202) · `GET /attempts/current` · `GET /attempts/{id}` · `POST /attempts/{id}/checks` (202) · `POST /attempts/{id}/hints` · `POST /attempts/{id}/reset` (202) · `POST /attempts/{id}/abandon` (202) | lab session |
-| `POST /courses/{course}/items/{item}/runs` (202) · `POST .../submissions` (202) · `GET .../submissions` · `GET .../solution` | challenge |
+| `POST /courses/{course}/items/{item}/runs` (202) · `POST .../submissions` (202) · `GET .../submissions` · `GET .../solution` · `POST .../hints` | challenge (code: `{language, code}`; manifests: `{files}`) |
 | `GET /workspaces/{ws}/tree` · `GET/PUT/DELETE /workspaces/{ws}/files?path=` · `POST /workspaces/{ws}/moves` | editor files (PUT with `base_sha256`: 409 when the terminal changed the file) |
 | `POST /terminals` (`workspace`: start in it) → `{session}` · `WS /ws/terminal/{session}` | terminal sessions |
 | `GET /schemas/kubernetes/{version}/{kind}.json` | JSON Schemas for monaco-yaml |

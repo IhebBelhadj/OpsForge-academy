@@ -161,8 +161,7 @@ the history re-imported, the six labs passed again on it. **Next:** M2 (the cour
   lecture,quiz,lab,challenge,editor,terminal,labmap}`): routes `/` (home), `/roadmap`, `/courses`, `/courses/$course`,
   `/practice`, `/profile`, `/settings`, `/learn/$course/$item` (the player brings its own chrome; the root shell steps
   aside for `/learn/`; labs and challenges fill the window and fold the course content away). Data the API has no
-  endpoint for yet comes from `web/src/mock/` (one import per screen, replaced by a query when its module lands). Challenges still edit in a placeholder
-  (`CodeEditor`). jsdom lays out at 0×0, so react-resizable-panels takes
+  endpoint for yet comes from `web/src/mock/` (one import per screen, replaced by a query when its module lands). jsdom lays out at 0×0, so react-resizable-panels takes
   any click inside a panel for a divider grab: tests focus inputs directly. The theme is a store (`useTheme`,
   `setTheme`) shared by the header toggle and settings. `pnpm dev`'s proxy sends the platform's Host and Origin. The API client
   (`src/api/client.ts`) opens the session itself (GET /me, else POST /sessions), adds `X-CSRF-Token` to changes and
@@ -180,15 +179,16 @@ the history re-imported, the six labs passed again on it. **Next:** M2 (the cour
   Monaco and monaco-vim in their own lazy chunk `monaco.ts`, imported from `monaco-editor/<path>` (a Vite alias maps
   monaco-vim's `monaco-editor/esm/vs/...`); explorer, tabs, Ctrl+S / `:w` saving with `base_sha256` and a 409 dialog;
   Vim yanks copy to the clipboard), also kept mounted; its tests replace `EditorSurface` with a text area. The e2e
-  projects run one after another (one learner, one lab at a time). Challenge
-  items run on mock runtime data until M3. Player tests replace `TerminalPane` with a stand-in (jsdom has no canvas)
+  projects run one after another (one learner, one lab at a time). Challenge views mock `EditorSurface` with a
+  text area (as the editor's tests do). Player tests replace `TerminalPane` with a stand-in (jsdom has no canvas)
   and activate tabs inside resizable panels by focus. Quiz prompts and explanations are Markdown (`Markdown
   variant="compact"`: sans, not the lecture serif). Page tests render the whole route tree with
   `renderRoute(path)` against MSW fixtures (`src/test/server.ts`, the demo course); `src/test/setup.ts` stubs what
   jsdom lacks (matchMedia, pointer capture, scrollIntoView). The e2e suite serves
   `academy/testdata/packs` (`--content`; the fake OpsForge finds every step valid). Phones (< 900 px): the course content is a drawer that closes on a choice.
 - Coding challenges (`internal/challenge`, `kind: code` in a challenge.yml, content-model.md): judged on OpsForge
-  (contract minor 2: `program` step, `requires.runtimes`, `runOutput.outputs`; `opsforgeapi.MinMinor` 2), a throwaway
+  (contract minor 2: `program` step, `requires.runtimes`, `runOutput.outputs`; minor 3 named run outputs, which
+  manifests need: `opsforgeapi.MinMinor` 3, OpsForge 1.3.0), a throwaway
   sandbox per Run/Submit (`Service.start`: Create at once so refusals answer the request; Await, Act, Delete in the
   operation). The judges in `harness/` (embedded; `main.go.tmpl` is not compiled with the package) print one
   `challenge.Mark` line per case; the case answers never reach the pod: `Judge` compares (`Same`: numbers by value,
@@ -197,8 +197,18 @@ the history re-imported, the six labs passed again on it. **Next:** M2 (the cour
   problem. Submissions: `challenge_submissions` (migration 00002); XP once (`rewards.ChallengePass`), completion via
   progress's challenge source. API: `/courses/{c}/items/{i}/{runs,submissions,solution}`; `Operation.result` is a
   union (LabOutcome | ChallengeOutcome: `AsLabOutcome` in Go, a cast in the lab view). Web:
-  `features/challenge/code-challenge-view.tsx` (Monaco `EditorSurface` per language file, drafts in localStorage);
-  manifest challenges still run on mock data. The fake OpsForge answers actions through `Fake.Action`.
+  `features/challenge/code-challenge-view.tsx` (Monaco `EditorSurface` per language file, drafts in localStorage).
+  The fake OpsForge answers actions through `Fake.Action` (`cmd/opsforge-fake`'s `judge`: a file holding FAIL fails
+  kubectl, for e2e).
+- Manifest challenges (the default kind; `manifest.go`, content-model.md): judged deterministically, never by an
+  agent. `Guard` refuses before any sandbox (422 `/problems/invalid-manifest`); the sandbox's setup is `CapSteps`
+  (Pod Security baseline, LimitRange + ResourceQuota `academy-cap`) then the challenge's `setup` (`provided/` files in
+  the workspace, shown read-only); Run = `DryRunSteps`, Submit = `ApplySteps` → `ReadySteps` (→ `DiagnoseSteps`) →
+  each test's action + probe; `JudgeDryRun`/`JudgeSubmit` give the verdict. A request of the other kind is 422
+  `/problems/wrong-request` (`ErrWrongKind`). Submissions keep their `files` (migration 00003); hints for both kinds
+  (`challenge_hints`, `POST .../hints`; `HintXP` = the labs' rule, copied: keep both). `TestThePacksManifestChallenges`
+  judges every pack's solution and starter on the live lab (`ACADEMY_OPSFORGE_*`): run it after touching a manifest
+  challenge or `manifest.go`'s steps.
 - Academy learner modules (M1): every domain event goes through `history.Service.Publish` (events table, then
   `platform.Hub` → SSE `history` with the id for Last-Event-ID replay, then handlers); kinds keep Phase 10's dotted
   names. Completion is read, not derived from events: progress takes a `progress.Source` per module (cmd/academy
