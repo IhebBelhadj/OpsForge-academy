@@ -66,7 +66,7 @@ func TestInvalidConfigurationIsRejected(t *testing.T) {
 		"token in clear":      {[]string{"--opsforge-url", "http://10.0.0.5:8091"}, "https"},
 		"ca without https":    {[]string{"--opsforge-ca-file", "/lab.pem"}, "opsforge-ca-file"},
 		"not postgres":        {[]string{"--database", "sqlite:///academy.db"}, "database"},
-		"no database name":    {[]string{"--database", "postgres://127.0.0.1:5433"}, "database"},
+		"no database name":    {[]string{"--database", "postgres://127.0.0.1:55433"}, "database"},
 		"removed db":          {[]string{"--db", "/tmp/a.db"}, "db"},
 		"removed root":        {[]string{"--root", "."}, "root"},
 		"removed toolchain":   {[]string{"--toolchain", "./opsforge"}, "toolchain"},

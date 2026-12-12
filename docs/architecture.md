@@ -157,7 +157,7 @@ Origin), and Academy's terminal WebSockets are proxied to OpsForge's.
 ## Data
 
 - **PostgreSQL** (split step 8, 2026-10-26; SQLite until then): `--database` / `ACADEMY_DATABASE_URL`, created if
-  missing; in development a Docker container of its own (`make db`: `academy-pg`, `postgres:16-alpine`, 127.0.0.1:5433,
+  missing; in development a Docker container of its own (`make db`: `academy-pg`, `postgres:16-alpine`, 127.0.0.1:55433,
   volume `academy-pg`, `shared_buffers` 16 MB, ~20 MiB idle; outside Incus, so `opsforge down` never touches it).
   Relational, `jsonb` for documents (content, event data, quiz questions and answers, results), `timestamptz`
   (microseconds; read back in UTC), identity ids, booleans. database/sql over the `pgx/v5` driver. No document

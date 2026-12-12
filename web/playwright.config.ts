@@ -11,7 +11,7 @@ const port = 18090;
 const opsforgePort = 18092;
 const data = mkdtempSync(join(tmpdir(), "academy-e2e-"));
 const database = new URL(
-  process.env.ACADEMY_TEST_DATABASE_URL ?? "postgres://academy:academy@127.0.0.1:5433/academy?sslmode=disable",
+  process.env.ACADEMY_TEST_DATABASE_URL ?? "postgres://academy:academy@127.0.0.1:55433/academy?sslmode=disable",
 );
 database.pathname = "/academy_e2e";
 
