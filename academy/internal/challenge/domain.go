@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/IhebBelhadj/opsforge-academy/academy/internal/lab"
 )
 
 // Errors of the module; the transport maps each to a problem.
@@ -86,8 +88,16 @@ type Case struct {
 	Want json.RawMessage   `json:"want"`
 }
 
-// Def is a coding challenge as the bundle holds it. Compare is "exact", or "unordered" (the answer is a list whose
-// order does not matter); the first Samples cases are the examples (shown, and what Run tries).
+// Challenge kinds: a coding challenge (a function judged on cases) or manifests applied to the cluster.
+const (
+	KindCode     = "code"
+	KindManifest = "manifest"
+)
+
+// Def is a challenge as the bundle holds it. A coding challenge: Compare is "exact", or "unordered" (the answer is a
+// list whose order does not matter); the first Samples cases are the examples (shown, and what Run tries). A manifest
+// challenge (manifest.go): the learner writes Files, the grader runs Setup (Provided files in the workspace), applies
+// them and runs Tests.
 type Def struct {
 	Kind       string            `json:"kind"`
 	Function   string            `json:"function"`
@@ -99,16 +109,34 @@ type Def struct {
 	Solution   map[string]string `json:"solution"`
 	TimeLimitS int               `json:"time_limit_s"`
 	XP         int               `json:"xp"`
+	Hints      []string          `json:"hints"`
+
+	Files    []string          `json:"files"`
+	Needs    []string          `json:"needs"`
+	Setup    []json.RawMessage `json:"setup"`
+	Provided map[string]string `json:"provided"`
+	Tests    []Test            `json:"tests"`
+	PackID   string            `json:"-"` // the challenge's pack (its hint penalty); the service fills it
 }
 
-// Decode reads a challenge entry; ErrNotACodeChallenge for a manifest challenge.
+// Test is one test of a manifest challenge: its action (done by the grader first) and its probe.
+type Test struct {
+	Name   string            `json:"name"`
+	Action []json.RawMessage `json:"action"`
+	Probe  lab.ProbeRequest  `json:"probe"`
+}
+
+// IsManifest reports whether the challenge is judged by applying manifests (not a coding challenge).
+func (d Def) IsManifest() bool { return d.Kind != KindCode }
+
+// Decode reads a challenge entry of either kind (a manifest challenge's entry has no kind).
 func Decode(doc []byte) (Def, error) {
 	var d Def
 	if err := json.Unmarshal(doc, &d); err != nil {
 		return d, fmt.Errorf("challenge: %w", err)
 	}
-	if d.Kind != "code" {
-		return d, ErrNotACodeChallenge
+	if d.Kind != KindCode {
+		d.Kind = KindManifest
 	}
 	return d, nil
 }
@@ -163,6 +191,7 @@ const (
 	TimeLimitExceeded = "time_limit_exceeded"
 	MemoryExceeded    = "memory_limit_exceeded"
 	Error             = "error" // OpsForge could not run it: not the learner's fault, not counted
+	InvalidManifest   = "invalid_manifest"
 )
 
 // CaseResult is one case's outcome. Got is what the function returned (absent after an error or when the program
@@ -188,7 +217,9 @@ type Result struct {
 	Output   string       `json:"output"`
 	Seconds  float64      `json:"seconds"`
 	Error    string       `json:"error,omitempty"`
-	Language string       `json:"language"`
+	Language string       `json:"language,omitempty"`
+	Files    []FileResult `json:"files,omitempty"` // a manifest Run: each file's server dry run
+	Tests    []TestResult `json:"tests,omitempty"` // a manifest Submit: each test's status
 }
 
 // record is one marked line of the judge.

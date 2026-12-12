@@ -62,6 +62,9 @@ func (s *Service) def(ctx context.Context, course, item string) (catalog.ItemRef
 		return ref, Def{}, ErrNotACodeChallenge
 	}
 	d, err := Decode(e.Doc)
+	if err == nil && d.IsManifest() {
+		return ref, d, ErrNotACodeChallenge
+	}
 	return ref, d, err
 }
 
