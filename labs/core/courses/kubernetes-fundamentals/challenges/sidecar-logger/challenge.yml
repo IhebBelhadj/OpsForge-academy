@@ -1,0 +1,49 @@
+title: Sidecar logger
+difficulty: easy
+minutes: 15
+xp: 75
+needs: [k3s]
+statement: |
+  The app in `pod.yaml` writes the line `tick` to standard output every second. Your log shipper only reads files.
+  Change the pod `logger` so that:
+
+  - its container `app` (busybox) **appends** `tick` every second to `/var/log/app/app.log` instead;
+  - a second container `sidecar` (`busybox:1.37.0`) prints that file as it grows, with `tail -F`;
+  - the two share the folder through an `emptyDir` volume.
+
+  Then `kubectl logs logger -c sidecar` shows the app's ticks:
+
+  ```
+  $ kubectl logs logger -c sidecar
+  tick
+  tick
+  ```
+files: [pod.yaml]
+time_limit: 90s
+tests:
+  - name: both containers are ready
+    probe:
+      steps:
+        - run:
+            cmd: >-
+              [ "$(opsforge kubectl -n ${ns} get pod logger -o jsonpath='{.status.containerStatuses[*].ready}')"
+              = "true true" ]
+          name: ready
+      expect: { ready.exit: "== 0" }
+  - name: the sidecar prints the app's lines
+    probe:
+      steps:
+        - wait_until:
+            cmd: "opsforge kubectl -n ${ns} logs logger -c sidecar | grep -qx tick"
+            timeout: 30s
+          name: ticks
+      expect: { ticks.ok: "== 1" }
+  - name: the app writes to the file, not to its own output
+    probe:
+      steps:
+        - run: { cmd: "opsforge kubectl -n ${ns} logs logger -c app | grep -c tick" }
+          name: app
+      expect: { app.value: "== 0" }
+hints:
+  - "Declare the volume once under `spec.volumes` (`emptyDir: {}`) and mount it in both containers at /var/log/app."
+  - "In the app, redirect: `echo tick >> /var/log/app/app.log`."

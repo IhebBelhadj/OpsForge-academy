@@ -1,0 +1,62 @@
+title: Init containers
+summary: A pod waits for a database Service that does not exist yet. Find out what it waits for, and create it.
+minutes: 15
+xp: 100
+layout: stretched
+needs: [k3s]
+namespace: auto
+files: [app.yaml]
+concepts: [init containers, Init status, Services]
+briefing: |
+  The lab has applied the pod in `app.yaml` to `${ns}`. Its init container waits until the name of a database
+  Service resolves, and nothing has created that Service. You find out what it is waiting for, then unblock it.
+setup:
+  - run: { cmd: "opsforge kubectl -n ${ns} apply -f app.yaml >/dev/null" }
+steps:
+  - id: stuck
+    title: What is it waiting for?
+    open: app.yaml
+    body: |
+      ```
+      opsforge kubectl get pod app
+      opsforge kubectl logs app -c wait-for-db
+      ```
+
+      An init container's logs are read like any container's, by naming it with `-c`: here `nslookup` failing
+      with `NXDOMAIN` (no such name), then `waiting for db`, every two seconds.
+    check:
+      quiz:
+        question: What does the `STATUS` column of `kubectl get pod app` show?
+        choices: [Pending, "Init:0/1", CrashLoopBackOff, Running]
+        answer: 1
+        explain: Its one init container has not finished, so the app container has not started.
+    solution:
+      - run: { cmd: "sleep 30; opsforge kubectl get pod app" }
+      - run: { cmd: "opsforge kubectl logs app -c wait-for-db --tail=8" }
+  - id: service
+    title: Create the Service
+    body: |
+      The init container looks up `db`. A Service gets a DNS name as soon as it exists, even with no pod behind
+      it yet. Create one:
+
+      ```
+      opsforge kubectl create service clusterip db --tcp=5432:5432
+      opsforge kubectl get pod app -w
+      ```
+
+      Within a few seconds of the name resolving, the init container exits, and `app` goes `PodInitializing`, then
+      `Running`.
+    check:
+      probe:
+        steps:
+          - wait_until:
+              cmd: >-
+                [ "$(opsforge kubectl -n ${ns} get pod app
+                -o jsonpath='{.status.conditions[?(@.type=="Initialized")].status}/{.status.phase}')" = True/Running ]
+              timeout: 90s
+            name: running
+        expect:
+          running.ok: "== 1"
+    solution:
+      - run: { cmd: "opsforge kubectl create service clusterip db --tcp=5432:5432" }
+      - run: { cmd: "opsforge kubectl get service db" }

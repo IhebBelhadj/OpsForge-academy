@@ -1,0 +1,101 @@
+title: Pods check
+minutes: 8
+questions:
+  - id: shared
+    prompt: Two containers in one pod. What do they share?
+    choices:
+      - Their image and filesystem
+      - Their network (one IP, localhost) and the pod's volumes
+      - "Nothing: they only run on the same node"
+    answer: 1
+    explain: >-
+      A pod's containers share its network namespace and its volumes; images, filesystems and processes stay
+      separate.
+    see: what-is-a-pod
+  - id: node-dies
+    prompt: A pod's node dies. What happens to that pod?
+    choices:
+      - It is moved to another node with the same name and IP
+      - It is gone; a controller, if it has one, creates a new pod elsewhere
+      - It waits until the node comes back, then continues
+    answer: 1
+    explain: >-
+      Pods are never moved or repaired. Controllers replace them with new pods, which have new names and addresses.
+    see: what-is-a-pod
+  - id: phase
+    prompt: >-
+      A pod's only container exits with code 0 and its restartPolicy is `OnFailure`. What phase does the pod reach?
+    choices: [Running, Succeeded, Failed, CrashLoopBackOff]
+    answer: 1
+    explain: "`OnFailure` restarts only failures. A clean exit of every container is `Succeeded`."
+    see: pod-lifecycle
+  - id: backoff
+    prompt: What does `CrashLoopBackOff` mean?
+    choices:
+      - The image cannot be pulled
+      - The container keeps exiting, and the kubelet waits longer before each restart
+      - The node is out of memory
+      - The pod cannot be scheduled
+    answer: 1
+    explain: It is the wait between restarts of a container that keeps exiting, growing from 10 s to 5 min.
+    see: pod-lifecycle
+  - id: previous
+    prompt: >-
+      A container crashed and the kubelet has already started a new one, which is running. Which command shows what
+      the crashed one printed?
+    choices:
+      - "`kubectl logs <pod>`"
+      - "`kubectl logs <pod> --previous`"
+      - "`kubectl get events`"
+      - "`kubectl describe node`"
+    answer: 1
+    explain: "`logs` reads the current container; `--previous` reads the instance before it."
+    see: pod-lifecycle
+  - id: sidecar
+    prompt: A sidecar must read a log file the app writes. How do they share it?
+    choices:
+      - The sidecar reads it over localhost
+      - Both mount the same volume of the pod, such as an emptyDir
+      - The sidecar copies it with kubectl cp
+    answer: 1
+    explain: A volume declared in the pod can be mounted by every container in it.
+    see: multi-container-pods
+  - id: init-order
+    prompt: When do a pod's app containers start, if it has two init containers?
+    choices:
+      - At the same time as the init containers
+      - After the first init container has started
+      - After both init containers have run to completion, one after the other
+    answer: 2
+    explain: Init containers run in order, each to a successful exit, before any app container starts.
+    see: multi-container-pods
+  - id: init-status
+    prompt: "`kubectl get pods` shows `Init:0/1` for a pod. What is going on?"
+    choices:
+      - Its one init container has not finished yet
+      - It has no init container
+      - Its app container is starting
+    answer: 0
+    explain: "`Init:0/1` reads: 0 of its 1 init containers have completed."
+    see: multi-container-pods
+  - id: describe
+    prompt: >-
+      `kubectl describe pod web` ends with `Warning Failed ... Failed to pull image "traefik/whoami:v9": ... not found`
+      then `Normal BackOff ... Back-off pulling image`. What is wrong?
+    choices:
+      - The container crashes at start
+      - The image tag does not exist
+      - The node is full
+      - The pod has no Service
+    answer: 1
+    explain: The kubelet cannot pull that image; the status shows ErrImagePull, then ImagePullBackOff. Fix the tag.
+    see: describe-and-events
+  - id: pending
+    prompt: A pod stays `Pending` and its events say `0/3 nodes are available`. Where does the answer come from?
+    choices:
+      - The container's logs
+      - The scheduler's event, which says why each node was rejected
+      - "`kubectl logs --previous`"
+    answer: 1
+    explain: A Pending pod has no container running yet, so no logs; the scheduler's event lists what every node lacked.
+    see: describe-and-events

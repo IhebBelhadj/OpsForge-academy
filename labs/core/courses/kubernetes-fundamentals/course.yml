@@ -38,6 +38,16 @@ sections:
       - lab: first-objects
       - lab: nodes-and-regions
       - challenge: first-pod
+  - title: Pods
+    items:
+      - lecture: what-is-a-pod
+      - lecture: pod-lifecycle
+      - lecture: multi-container-pods
+      - lecture: describe-and-events
+      - quiz: pods-check
+      - lab: debug-a-crashing-pod
+      - lab: init-containers
+      - challenge: sidecar-logger
   - title: Deployments
     items:
       - lecture: deployments-and-replicasets

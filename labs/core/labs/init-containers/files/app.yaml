@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: app
+  labels: { app: app }
+spec:
+  initContainers:
+    - name: wait-for-db
+      image: busybox:1.37.0
+      env:
+        - name: NS
+          valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+      command: ["sh", "-c", "until nslookup db.$(NS).svc.cluster.local; do echo waiting for db; sleep 2; done"]
+  containers:
+    - name: web
+      image: traefik/whoami:v1.11.0

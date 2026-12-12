@@ -1,0 +1,106 @@
+title: Debug a crashing pod
+summary: Two pods will not run. Find out why from get, describe and logs, and fix both.
+minutes: 20
+xp: 150
+layout: stretched
+needs: [k3s]
+namespace: auto
+files: [crasher.yaml, typo.yaml]
+concepts: [CrashLoopBackOff, ImagePullBackOff, kubectl describe, kubectl logs]
+briefing: |
+  The lab has applied two pods to `${ns}`, from the manifests in your workspace, and neither works. This is the
+  everyday work of running Kubernetes: read what the cluster tells you, find the cause, fix the manifest.
+
+  Your terminal's `opsforge kubectl` works in `${ns}` already.
+setup:
+  - run: { cmd: "opsforge kubectl -n ${ns} apply -f crasher.yaml -f typo.yaml >/dev/null" }
+steps:
+  - id: find
+    title: Which one cannot even start?
+    body: |
+      ```
+      opsforge kubectl get pods
+      opsforge kubectl describe pod typo
+      opsforge kubectl describe pod crasher
+      ```
+
+      Give it a minute: `STATUS` moves as the kubelet retries. Read each pod's container **State** and the
+      **Events** at the end of `describe`.
+    check:
+      quiz:
+        question: Which pod's container never started, because its image could not be pulled?
+        choices: [crasher, typo, Both, Neither]
+        answer: 1
+        explain: >-
+          `typo` asks for `traefik/whoami:v1.11.99`, a tag that does not exist: ErrImagePull, then ImagePullBackOff.
+          `crasher` starts, then exits at once, over and over: CrashLoopBackOff.
+    solution:
+      - run: { cmd: "sleep 30; opsforge kubectl get pods" }
+      - run: { cmd: "opsforge kubectl describe pod typo" }
+      - run: { cmd: "opsforge kubectl describe pod crasher" }
+  - id: fix-command
+    title: Fix the crashing command
+    open: crasher.yaml
+    body: |
+      `crasher` started, so its logs say why it stopped:
+
+      ```
+      opsforge kubectl logs crasher
+      ```
+
+      While a crashed container waits to restart, `logs` shows what it printed. Once a new one is running,
+      `logs crasher --previous` shows the one before it.
+
+      Fix the command in `crasher.yaml`. A pod's command cannot be changed in place, so replace the pod:
+
+      ```
+      opsforge kubectl delete pod crasher
+      opsforge kubectl apply -f crasher.yaml
+      ```
+
+      (`opsforge kubectl replace --force -f crasher.yaml` does both.) Watch its `RESTARTS` stay at 0.
+    hints:
+      - "The shell says which command it could not find. Look closely at its spelling."
+    check:
+      probe:
+        steps:
+          - run:
+              cmd: >-
+                s() { opsforge kubectl -n ${ns} get pod crasher
+                -o jsonpath='{.status.containerStatuses[0].ready}/{.status.containerStatuses[0].restartCount}'; };
+                a=$(s); sleep 15; b=$(s); echo "$a $b"; [ "$a" = "$b" ] && [ "${a%%/*}" = true ]
+            name: steady
+        expect:
+          steady.exit: "== 0"
+    solution:
+      - run: { cmd: "opsforge kubectl logs crasher" }
+      - run: { cmd: "sed -i 's/sleeep/sleep/' crasher.yaml && opsforge kubectl replace --force -f crasher.yaml" }
+      - wait_until:
+          cmd: "[ \"$(opsforge kubectl -n ${ns} get pod crasher -o jsonpath='{.status.phase}')\" = Running ]"
+          timeout: 120s
+  - id: fix-image
+    title: Fix the image tag
+    open: typo.yaml
+    body: |
+      `typo`'s events named the image the kubelet could not pull. The release that exists is `v1.11.0`: fix the tag
+      in `typo.yaml` and apply it. The image is one of the few pod fields you may change in place.
+
+      ```
+      opsforge kubectl apply -f typo.yaml
+      opsforge kubectl get pods -w
+      ```
+    check:
+      probe:
+        steps:
+          - wait_until:
+              cmd: >-
+                [ "$(opsforge kubectl -n ${ns} get pod typo
+                -o jsonpath='{.spec.containers[0].image}/{.status.containerStatuses[0].ready}')"
+                = traefik/whoami:v1.11.0/true ]
+              timeout: 120s
+            name: running
+        expect:
+          running.ok: "== 1"
+    solution:
+      - run: { cmd: "sed -i 's/v1.11.99/v1.11.0/' typo.yaml && opsforge kubectl apply -f typo.yaml" }
+      - run: { cmd: "opsforge kubectl get pods" }

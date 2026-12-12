@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: typo
+  labels: { app: typo }
+spec:
+  containers:
+    - name: web
+      image: traefik/whoami:v1.11.99
