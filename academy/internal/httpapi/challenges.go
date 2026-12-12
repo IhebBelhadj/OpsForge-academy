@@ -15,17 +15,31 @@ import (
 type Challenges interface {
 	Run(ctx context.Context, user int64, course, item, language, code string) (operations.Operation, error)
 	Submit(ctx context.Context, user int64, course, item, language, code string) (operations.Operation, error)
+	RunFiles(ctx context.Context, user int64, course, item string, files map[string]string) (operations.Operation,
+		error)
+	SubmitFiles(ctx context.Context, user int64, course, item string, files map[string]string) (operations.Operation,
+		error)
 	Submissions(ctx context.Context, user int64, course, item string) ([]challenge.Submission, error)
 	Solution(ctx context.Context, user int64, course, item string) (map[string]string, error)
+	OpenHint(ctx context.Context, user int64, course, item string) (int, string, error)
+	HintsOpened(ctx context.Context, user int64, course, item string) (int, error)
 }
 
 // challengeProblem maps a challenge error to its problem document (status 0: not a domain error; catalog.ErrNotFound
 // is the caller's: itemNotFound).
 func challengeProblem(err error) Problem {
 	switch {
-	case errors.Is(err, challenge.ErrNotACodeChallenge), errors.Is(err, challenge.ErrWrongKind):
-		return problem(http.StatusConflict, "/problems/not-a-code-challenge", "Not a coding challenge",
-			"this item is not a coding challenge")
+	case errors.Is(err, challenge.ErrNotACodeChallenge):
+		return problem(http.StatusConflict, "/problems/not-a-code-challenge", "Not a challenge",
+			"this item is not a challenge")
+	case errors.Is(err, challenge.ErrWrongKind):
+		return problem(http.StatusUnprocessableEntity, "/problems/wrong-request", "Not for this challenge",
+			err.Error())
+	case errors.Is(err, challenge.ErrInvalidManifest):
+		return problem(http.StatusUnprocessableEntity, "/problems/invalid-manifest", "The manifests cannot be applied",
+			err.Error())
+	case errors.Is(err, challenge.ErrNoMoreHints):
+		return problem(http.StatusConflict, "/problems/no-more-hints", "No more hints", err.Error())
 	case errors.Is(err, challenge.ErrSolutionLocked):
 		return problem(http.StatusConflict, "/problems/solution-locked", "The solution is locked", err.Error())
 	case errors.Is(err, challenge.ErrBusy):
@@ -47,13 +61,39 @@ func challengeProblem(err error) Problem {
 	return Problem{}
 }
 
-// RunCode judges code on a challenge's examples.
-func (s *server) RunCode(ctx context.Context, req RunCodeRequestObject) (RunCodeResponseObject, error) {
+// judge starts a run or a submission of either kind: files for a manifest challenge, code for a coding one.
+func (s *server) judge(ctx context.Context, course, item string, body *ChallengeRequest, submit bool) (
+	operations.Operation, error) {
 	user, err := userID(ctx)
 	if err != nil {
-		return nil, err
+		return operations.Operation{}, err
 	}
-	op, err := s.deps.Challenges.Run(ctx, user, req.Course, req.Item, string(req.Body.Language), req.Body.Code)
+	raw, err := body.MarshalJSON()
+	if err != nil {
+		return operations.Operation{}, err
+	}
+	var in struct {
+		Files          *map[string]string
+		Language, Code string
+	}
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return operations.Operation{}, err
+	}
+	c := s.deps.Challenges
+	switch {
+	case in.Files != nil && submit:
+		return c.SubmitFiles(ctx, user, course, item, *in.Files)
+	case in.Files != nil:
+		return c.RunFiles(ctx, user, course, item, *in.Files)
+	case submit:
+		return c.Submit(ctx, user, course, item, in.Language, in.Code)
+	}
+	return c.Run(ctx, user, course, item, in.Language, in.Code)
+}
+
+// RunCode judges code on a challenge's examples, or dry-runs a manifest challenge's files.
+func (s *server) RunCode(ctx context.Context, req RunCodeRequestObject) (RunCodeResponseObject, error) {
+	op, err := s.judge(ctx, req.Course, req.Item, req.Body, false)
 	if errors.Is(err, catalog.ErrNotFound) {
 		return RunCode404ApplicationProblemPlusJSONResponse{itemNotFound(req.Course, req.Item)}, nil
 	}
@@ -74,13 +114,9 @@ func (s *server) RunCode(ctx context.Context, req RunCodeRequestObject) (RunCode
 	return RunCode202JSONResponse(out), err
 }
 
-// SubmitCode judges code on every case and records the submission.
+// SubmitCode judges code on every case, or a manifest challenge's files on its tests, and records the submission.
 func (s *server) SubmitCode(ctx context.Context, req SubmitCodeRequestObject) (SubmitCodeResponseObject, error) {
-	user, err := userID(ctx)
-	if err != nil {
-		return nil, err
-	}
-	op, err := s.deps.Challenges.Submit(ctx, user, req.Course, req.Item, string(req.Body.Language), req.Body.Code)
+	op, err := s.judge(ctx, req.Course, req.Item, req.Body, true)
 	if errors.Is(err, catalog.ErrNotFound) {
 		return SubmitCode404ApplicationProblemPlusJSONResponse{itemNotFound(req.Course, req.Item)}, nil
 	}
@@ -124,9 +160,14 @@ func (s *server) ListSubmissions(ctx context.Context, req ListSubmissionsRequest
 		if err := convert(challenge.Outcome{Result: sub.Result, Submission: &sub.ID, XP: sub.XP}, &result); err != nil {
 			return nil, err
 		}
-		out.Submissions[i] = Submission{Id: sub.ID, Language: CodeLanguage(sub.Language), Code: sub.Code,
+		out.Submissions[i] = Submission{Id: sub.ID, Language: SubmissionLanguage(sub.Language),
 			Verdict: Verdict(sub.Verdict), Passed: sub.Passed, Total: sub.Total, Seconds: sub.Seconds, Xp: sub.XP,
 			SubmittedAt: sub.SubmittedAt, Result: result}
+		if sub.Files != nil {
+			out.Submissions[i].Files = &sub.Files
+		} else {
+			out.Submissions[i].Code = &sub.Code
+		}
 	}
 	return out, nil
 }
@@ -148,6 +189,26 @@ func (s *server) GetSolution(ctx context.Context, req GetSolutionRequestObject) 
 		return nil, err
 	}
 	return GetSolution200JSONResponse{Files: files}, nil
+}
+
+// OpenChallengeHint opens the next hint of a challenge.
+func (s *server) OpenChallengeHint(ctx context.Context, req OpenChallengeHintRequestObject) (
+	OpenChallengeHintResponseObject, error) {
+	user, err := userID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	n, text, err := s.deps.Challenges.OpenHint(ctx, user, req.Course, req.Item)
+	if errors.Is(err, catalog.ErrNotFound) {
+		return OpenChallengeHint404ApplicationProblemPlusJSONResponse{itemNotFound(req.Course, req.Item)}, nil
+	}
+	if p := challengeProblem(err); p.Status == http.StatusConflict {
+		return OpenChallengeHint409ApplicationProblemPlusJSONResponse(p), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return OpenChallengeHint200JSONResponse{Index: n, Hint: text, HintsUsed: n + 1}, nil
 }
 
 // convert copies a module's document into its transport type through JSON (same field names).

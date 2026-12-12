@@ -42,6 +42,7 @@ export const verdicts: Record<ChallengeOutcome["verdict"], { label: string; lamp
   compile_error: { label: "Compile error", lamp: "red" },
   time_limit_exceeded: { label: "Time limit exceeded", lamp: "amber" },
   memory_limit_exceeded: { label: "Memory limit exceeded", lamp: "amber" },
+  invalid_manifest: { label: "Invalid manifest", lamp: "red" },
   error: { label: "Not judged", lamp: "amber" },
 };
 
@@ -451,7 +452,7 @@ function SubmissionTable({ rows }: { rows: Submission[] }) {
                 <Lamp on={verdicts[s.verdict].lamp} /> {verdicts[s.verdict].label}
               </span>
             </td>
-            <td className="px-5 py-2.5">{languages[s.language].label}</td>
+            <td className="px-5 py-2.5">{s.language === "yaml" ? "YAML" : languages[s.language].label}</td>
             <td className="px-5 py-2.5">
               {s.passed} / {s.total}
             </td>

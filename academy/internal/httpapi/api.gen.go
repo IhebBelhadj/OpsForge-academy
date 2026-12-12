@@ -86,19 +86,19 @@ func (e CodeChallengeViewCompare) Valid() bool {
 
 // Defines values for CodeLanguage.
 const (
-	Go         CodeLanguage = "go"
-	Javascript CodeLanguage = "javascript"
-	Python     CodeLanguage = "python"
+	CodeLanguageGo         CodeLanguage = "go"
+	CodeLanguageJavascript CodeLanguage = "javascript"
+	CodeLanguagePython     CodeLanguage = "python"
 )
 
 // Valid indicates whether the value is a known member of the CodeLanguage enum.
 func (e CodeLanguage) Valid() bool {
 	switch e {
-	case Go:
+	case CodeLanguageGo:
 		return true
-	case Javascript:
+	case CodeLanguageJavascript:
 		return true
-	case Python:
+	case CodeLanguagePython:
 		return true
 	default:
 		return false
@@ -357,6 +357,51 @@ func (e StepCheckType) Valid() bool {
 	}
 }
 
+// Defines values for SubmissionLanguage.
+const (
+	SubmissionLanguageGo         SubmissionLanguage = "go"
+	SubmissionLanguageJavascript SubmissionLanguage = "javascript"
+	SubmissionLanguagePython     SubmissionLanguage = "python"
+	SubmissionLanguageYaml       SubmissionLanguage = "yaml"
+)
+
+// Valid indicates whether the value is a known member of the SubmissionLanguage enum.
+func (e SubmissionLanguage) Valid() bool {
+	switch e {
+	case SubmissionLanguageGo:
+		return true
+	case SubmissionLanguageJavascript:
+		return true
+	case SubmissionLanguagePython:
+		return true
+	case SubmissionLanguageYaml:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TestResultStatus.
+const (
+	TestResultStatusFailed TestResultStatus = "failed"
+	TestResultStatusNotRun TestResultStatus = "not_run"
+	TestResultStatusPassed TestResultStatus = "passed"
+)
+
+// Valid indicates whether the value is a known member of the TestResultStatus enum.
+func (e TestResultStatus) Valid() bool {
+	switch e {
+	case TestResultStatusFailed:
+		return true
+	case TestResultStatusNotRun:
+		return true
+	case TestResultStatusPassed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TutorEventType.
 const (
 	TutorEventTypeDone   TutorEventType = "done"
@@ -431,6 +476,7 @@ const (
 	Accepted            Verdict = "accepted"
 	CompileError        Verdict = "compile_error"
 	Error               Verdict = "error"
+	InvalidManifest     Verdict = "invalid_manifest"
 	MemoryLimitExceeded Verdict = "memory_limit_exceeded"
 	RuntimeError        Verdict = "runtime_error"
 	TimeLimitExceeded   Verdict = "time_limit_exceeded"
@@ -445,6 +491,8 @@ func (e Verdict) Valid() bool {
 	case CompileError:
 		return true
 	case Error:
+		return true
+	case InvalidManifest:
 		return true
 	case MemoryLimitExceeded:
 		return true
@@ -495,22 +543,41 @@ type CaseResult struct {
 	Want   interface{} `json:"want"`
 }
 
-// ChallengeOutcome What judging code did. cases are every example for a run; for a submission only the first failing case (the hidden cases' arguments are not shown) and passed counts the cases before it. output is what the program printed itself (compiler errors included).
+// ChallengeHint defines model for ChallengeHint.
+type ChallengeHint struct {
+	// Hint Markdown
+	Hint string `json:"hint"`
+
+	// HintsUsed The learner's count after this one
+	HintsUsed int `json:"hints_used"`
+
+	// Index The hint's number
+	Index int `json:"index"`
+}
+
+// ChallengeOutcome What judging did. Code: cases are every example for a run; for a submission only the first failing case (the hidden cases' arguments are not shown) and passed counts the cases before it; output is what the program printed itself (compiler errors included); language is set. Manifests: files for a run (each file's dry run), tests for a submission (passed counts the tests that passed), output kubectl's refusal or, when nothing became ready, the pods and the last events; cases is empty.
 type ChallengeOutcome struct {
-	Cases    []CaseResult `json:"cases"`
-	Error    *string      `json:"error,omitempty"`
-	Language CodeLanguage `json:"language"`
-	Output   string       `json:"output"`
-	Passed   int          `json:"passed"`
-	Seconds  float64      `json:"seconds"`
+	Cases    []CaseResult  `json:"cases"`
+	Error    *string       `json:"error,omitempty"`
+	Files    *[]FileResult `json:"files,omitempty"`
+	Language *CodeLanguage `json:"language,omitempty"`
+	Output   string        `json:"output"`
+	Passed   int           `json:"passed"`
+	Seconds  float64       `json:"seconds"`
 
 	// Submission The recorded submission (submit only)
-	Submission *int64 `json:"submission,omitempty"`
-	Total      int    `json:"total"`
+	Submission *int64        `json:"submission,omitempty"`
+	Tests      *[]TestResult `json:"tests,omitempty"`
+	Total      int           `json:"total"`
 
 	// Verdict error is OpsForge failing to judge (not recorded, not the learner's fault)
 	Verdict Verdict `json:"verdict"`
 	Xp      int     `json:"xp"`
+}
+
+// ChallengeRequest Code for a coding challenge, or files for a manifest challenge.
+type ChallengeRequest struct {
+	union json.RawMessage
 }
 
 // ChallengeView defines model for ChallengeView.
@@ -523,8 +590,14 @@ type ChallengeView struct {
 	Files Strings `json:"files"`
 
 	// Hints How many hints there are
-	Hints int     `json:"hints"`
-	Needs Strings `json:"needs"`
+	Hints int `json:"hints"`
+
+	// HintsOpened How many the learner opened (openChallengeHint)
+	HintsOpened int     `json:"hints_opened"`
+	Needs       Strings `json:"needs"`
+
+	// Provided Files the challenge brings (applied by the grader before the learner's), shown read-only
+	Provided map[string]string `json:"provided"`
 
 	// Starter Starting content per file
 	Starter map[string]string `json:"starter"`
@@ -695,6 +768,17 @@ type Expectation struct {
 
 	// Want "<op> <value>"
 	Want string `json:"want"`
+}
+
+// FileResult defines model for FileResult.
+type FileResult struct {
+	Name string `json:"name"`
+
+	// Ok The API server accepted it (a server dry run)
+	Ok bool `json:"ok"`
+
+	// Output kubectl's words
+	Output string `json:"output"`
 }
 
 // Health defines model for Health.
@@ -996,6 +1080,12 @@ type LinkConditions struct {
 	Rtt    string  `json:"rtt"`
 }
 
+// ManifestRequest defines model for ManifestRequest.
+type ManifestRequest struct {
+	// Files The challenge's files (its view's files), name -> content
+	Files map[string]string `json:"files"`
+}
+
 // Me defines model for Me.
 type Me struct {
 	// Csrf Send as X-CSRF-Token on every change
@@ -1231,12 +1321,18 @@ type Strings = []string
 
 // Submission defines model for Submission.
 type Submission struct {
-	Code     string       `json:"code"`
-	Id       int64        `json:"id"`
-	Language CodeLanguage `json:"language"`
-	Passed   int          `json:"passed"`
+	// Code A code submission's file
+	Code *string `json:"code,omitempty"`
 
-	// Result What judging code did. cases are every example for a run; for a submission only the first failing case (the hidden cases' arguments are not shown) and passed counts the cases before it. output is what the program printed itself (compiler errors included).
+	// Files A manifest submission's files
+	Files *map[string]string `json:"files,omitempty"`
+	Id    int64              `json:"id"`
+
+	// Language yaml for manifests
+	Language SubmissionLanguage `json:"language"`
+	Passed   int                `json:"passed"`
+
+	// Result What judging did. Code: cases are every example for a run; for a submission only the first failing case (the hidden cases' arguments are not shown) and passed counts the cases before it; output is what the program printed itself (compiler errors included); language is set. Manifests: files for a run (each file's dry run), tests for a submission (passed counts the tests that passed), output kubectl's refusal or, when nothing became ready, the pods and the last events; cases is empty.
 	Result      ChallengeOutcome `json:"result"`
 	Seconds     float64          `json:"seconds"`
 	SubmittedAt time.Time        `json:"submitted_at"`
@@ -1246,6 +1342,9 @@ type Submission struct {
 	Verdict Verdict `json:"verdict"`
 	Xp      int     `json:"xp"`
 }
+
+// SubmissionLanguage yaml for manifests
+type SubmissionLanguage string
 
 // SubmissionList defines model for SubmissionList.
 type SubmissionList struct {
@@ -1266,6 +1365,17 @@ type TerminalSize struct {
 	// Workspace The lab attempt's workspace (its sandbox) to start the shell in
 	Workspace string `json:"workspace"`
 }
+
+// TestResult defines model for TestResult.
+type TestResult struct {
+	// Expectations The failed test's (what it measured; never how)
+	Expectations *[]Expectation   `json:"expectations,omitempty"`
+	Name         string           `json:"name"`
+	Status       TestResultStatus `json:"status"`
+}
+
+// TestResultStatus defines model for TestResult.Status.
+type TestResultStatus string
 
 // TutorAgent defines model for TutorAgent.
 type TutorAgent struct {
@@ -1436,10 +1546,10 @@ type ShowHintJSONRequestBody = HintRequest
 type SaveNoteJSONRequestBody = NoteUpdate
 
 // RunCodeJSONRequestBody defines body for RunCode for application/json ContentType.
-type RunCodeJSONRequestBody = CodeRequest
+type RunCodeJSONRequestBody = ChallengeRequest
 
 // SubmitCodeJSONRequestBody defines body for SubmitCode for application/json ContentType.
-type SubmitCodeJSONRequestBody = CodeRequest
+type SubmitCodeJSONRequestBody = ChallengeRequest
 
 // StartLabJSONRequestBody defines body for StartLab for application/json ContentType.
 type StartLabJSONRequestBody = LabStart
@@ -1461,6 +1571,68 @@ type WriteWorkspaceFileJSONRequestBody = WorkspaceFileWrite
 
 // MoveWorkspaceFileJSONRequestBody defines body for MoveWorkspaceFile for application/json ContentType.
 type MoveWorkspaceFileJSONRequestBody = WorkspaceMove
+
+// AsCodeRequest returns the union data inside the ChallengeRequest as a CodeRequest
+func (t ChallengeRequest) AsCodeRequest() (CodeRequest, error) {
+	var body CodeRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCodeRequest overwrites any union data inside the ChallengeRequest as the provided CodeRequest
+func (t *ChallengeRequest) FromCodeRequest(v CodeRequest) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeCodeRequest performs a merge with any union data inside the ChallengeRequest, using the provided CodeRequest
+func (t *ChallengeRequest) MergeCodeRequest(v CodeRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsManifestRequest returns the union data inside the ChallengeRequest as a ManifestRequest
+func (t ChallengeRequest) AsManifestRequest() (ManifestRequest, error) {
+	var body ManifestRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromManifestRequest overwrites any union data inside the ChallengeRequest as the provided ManifestRequest
+func (t *ChallengeRequest) FromManifestRequest(v ManifestRequest) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeManifestRequest performs a merge with any union data inside the ChallengeRequest, using the provided ManifestRequest
+func (t *ChallengeRequest) MergeManifestRequest(v ManifestRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ChallengeRequest) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ChallengeRequest) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
 
 // AsLabOutcome returns the union data inside the Operation_Result as a LabOutcome
 func (t Operation_Result) AsLabOutcome() (LabOutcome, error) {
@@ -1562,6 +1734,9 @@ type ServerInterface interface {
 	// CompleteLecture Mark a lecture completed
 	// (POST /api/v1/courses/{course}/items/{item}/complete)
 	CompleteLecture(w http.ResponseWriter, r *http.Request, course string, item string)
+	// OpenChallengeHint Open the next hint of a challenge
+	// (POST /api/v1/courses/{course}/items/{item}/hints)
+	OpenChallengeHint(w http.ResponseWriter, r *http.Request, course string, item string)
 	// GetNote The learner's note on an item
 	// (GET /api/v1/courses/{course}/items/{item}/notes)
 	GetNote(w http.ResponseWriter, r *http.Request, course string, item string)
@@ -1574,7 +1749,7 @@ type ServerInterface interface {
 	// StartQuizAttempt Start an attempt at a quiz
 	// (POST /api/v1/courses/{course}/items/{item}/quiz-attempts)
 	StartQuizAttempt(w http.ResponseWriter, r *http.Request, course string, item string)
-	// RunCode Run code on a coding challenge's examples
+	// RunCode Run code on a coding challenge's examples, or check a manifest challenge's files
 	// (POST /api/v1/courses/{course}/items/{item}/runs)
 	RunCode(w http.ResponseWriter, r *http.Request, course string, item string)
 	// GetSolution A coding challenge's reference solution
@@ -1583,7 +1758,7 @@ type ServerInterface interface {
 	// ListSubmissions The learner's submissions to a coding challenge
 	// (GET /api/v1/courses/{course}/items/{item}/submissions)
 	ListSubmissions(w http.ResponseWriter, r *http.Request, course string, item string)
-	// SubmitCode Submit code to a coding challenge
+	// SubmitCode Submit code to a coding challenge, or manifests to a manifest challenge
 	// (POST /api/v1/courses/{course}/items/{item}/submissions)
 	SubmitCode(w http.ResponseWriter, r *http.Request, course string, item string)
 	// VisitItem Record that the learner opened an item
@@ -1945,6 +2120,41 @@ func (siw *ServerInterfaceWrapper) CompleteLecture(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CompleteLecture(w, r, course, item)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OpenChallengeHint operation middleware
+func (siw *ServerInterfaceWrapper) OpenChallengeHint(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "course" -------------
+	var course string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "course", r.PathValue("course"), &course, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "course", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "item" -------------
+	var item string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "item", r.PathValue("item"), &item, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "item", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OpenChallengeHint(w, r, course, item)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2954,6 +3164,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/courses/{course}/progress", wrapper.GetCourseProgress)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/courses/{course}/items/{item}/complete", wrapper.CompleteLecture)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/courses/{course}/items/{item}/visit", wrapper.VisitItem)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/courses/{course}/items/{item}/hints", wrapper.OpenChallengeHint)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/courses/{course}/items/{item}/runs", wrapper.RunCode)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/courses/{course}/items/{item}/submissions", wrapper.ListSubmissions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/courses/{course}/items/{item}/submissions", wrapper.SubmitCode)
@@ -3767,6 +3978,91 @@ func (response CompleteLecture404ApplicationProblemPlusJSONResponse) VisitComple
 type CompleteLecture409ApplicationProblemPlusJSONResponse Problem
 
 func (response CompleteLecture409ApplicationProblemPlusJSONResponse) VisitCompleteLectureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OpenChallengeHintRequestObject struct {
+	Course string `json:"course"`
+	Item   string `json:"item"`
+}
+
+type OpenChallengeHintResponseObject interface {
+	VisitOpenChallengeHintResponse(w http.ResponseWriter) error
+}
+
+type OpenChallengeHint200JSONResponse ChallengeHint
+
+func (response OpenChallengeHint200JSONResponse) VisitOpenChallengeHintResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OpenChallengeHint401ApplicationProblemPlusJSONResponse struct {
+	NoSessionApplicationProblemPlusJSONResponse
+}
+
+func (response OpenChallengeHint401ApplicationProblemPlusJSONResponse) VisitOpenChallengeHintResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OpenChallengeHint403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response OpenChallengeHint403ApplicationProblemPlusJSONResponse) VisitOpenChallengeHintResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OpenChallengeHint404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response OpenChallengeHint404ApplicationProblemPlusJSONResponse) VisitOpenChallengeHintResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OpenChallengeHint409ApplicationProblemPlusJSONResponse Problem
+
+func (response OpenChallengeHint409ApplicationProblemPlusJSONResponse) VisitOpenChallengeHintResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -6060,6 +6356,9 @@ type StrictServerInterface interface {
 	// CompleteLecture Mark a lecture completed
 	// (POST /api/v1/courses/{course}/items/{item}/complete)
 	CompleteLecture(ctx context.Context, request CompleteLectureRequestObject) (CompleteLectureResponseObject, error)
+	// OpenChallengeHint Open the next hint of a challenge
+	// (POST /api/v1/courses/{course}/items/{item}/hints)
+	OpenChallengeHint(ctx context.Context, request OpenChallengeHintRequestObject) (OpenChallengeHintResponseObject, error)
 	// GetNote The learner's note on an item
 	// (GET /api/v1/courses/{course}/items/{item}/notes)
 	GetNote(ctx context.Context, request GetNoteRequestObject) (GetNoteResponseObject, error)
@@ -6072,7 +6371,7 @@ type StrictServerInterface interface {
 	// StartQuizAttempt Start an attempt at a quiz
 	// (POST /api/v1/courses/{course}/items/{item}/quiz-attempts)
 	StartQuizAttempt(ctx context.Context, request StartQuizAttemptRequestObject) (StartQuizAttemptResponseObject, error)
-	// RunCode Run code on a coding challenge's examples
+	// RunCode Run code on a coding challenge's examples, or check a manifest challenge's files
 	// (POST /api/v1/courses/{course}/items/{item}/runs)
 	RunCode(ctx context.Context, request RunCodeRequestObject) (RunCodeResponseObject, error)
 	// GetSolution A coding challenge's reference solution
@@ -6081,7 +6380,7 @@ type StrictServerInterface interface {
 	// ListSubmissions The learner's submissions to a coding challenge
 	// (GET /api/v1/courses/{course}/items/{item}/submissions)
 	ListSubmissions(ctx context.Context, request ListSubmissionsRequestObject) (ListSubmissionsResponseObject, error)
-	// SubmitCode Submit code to a coding challenge
+	// SubmitCode Submit code to a coding challenge, or manifests to a manifest challenge
 	// (POST /api/v1/courses/{course}/items/{item}/submissions)
 	SubmitCode(ctx context.Context, request SubmitCodeRequestObject) (SubmitCodeResponseObject, error)
 	// VisitItem Record that the learner opened an item
@@ -6513,6 +6812,33 @@ func (sh *strictHandler) CompleteLecture(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CompleteLectureResponseObject); ok {
 		if err := validResponse.VisitCompleteLectureResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// OpenChallengeHint operation middleware
+func (sh *strictHandler) OpenChallengeHint(w http.ResponseWriter, r *http.Request, course string, item string) {
+	var request OpenChallengeHintRequestObject
+
+	request.Course = course
+	request.Item = item
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.OpenChallengeHint(ctx, request.(OpenChallengeHintRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "OpenChallengeHint")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(OpenChallengeHintResponseObject); ok {
+		if err := validResponse.VisitOpenChallengeHintResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
