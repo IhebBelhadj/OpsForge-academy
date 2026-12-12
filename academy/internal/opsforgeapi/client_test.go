@@ -91,7 +91,7 @@ func TestReadiness(t *testing.T) {
 	f.Minor = 1
 	var old *opsforgeapi.TooOldError
 	if err := c.Ready(context.Background()); !errors.As(err, &old) ||
-		!strings.Contains(old.Error(), "academy needs 1.2 (opsforge 1.2.0 or later)") {
+		!strings.Contains(old.Error(), "academy needs 1.3 (opsforge 1.3.0 or later)") {
 		t.Fatalf("too old: %v", err)
 	}
 	f.Minor = opsforgeapi.MinMinor
