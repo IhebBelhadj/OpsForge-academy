@@ -69,6 +69,7 @@
               "body": { "$ref": "#/$defs/text" },
               "hints": { "type": "array", "items": { "$ref": "#/$defs/text" } },
               "open": { "$ref": "#/$defs/path" },
+              "solution": { "type": "array", "items": { "type": "object" }, "description": "learner work that passes the step (OpsForge steps, no faults): never shown, replayed by TestThePacksLabs" },
               "check": { "type": "object", "minProperties": 1, "maxProperties": 1 }
             }
           }

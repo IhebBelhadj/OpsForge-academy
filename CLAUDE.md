@@ -200,6 +200,11 @@ the history re-imported, the six labs passed again on it. **Next:** M2 (the cour
   `features/challenge/code-challenge-view.tsx` (Monaco `EditorSurface` per language file, drafts in localStorage).
   The fake OpsForge answers actions through `Fake.Action` (`cmd/opsforge-fake`'s `judge`: a file holding FAIL fails
   kubectl, for e2e).
+- Lab solutions: a lab step's `solution` (OpsForge steps, faults refused, never shown) is replayed on the live lab by
+  `labsession`'s `TestThePacksLabs` (subtest per lab; `ACADEMY_LIVE_CONTENT` names another content folder): each
+  probe must fail before its solution and pass after, and everything printed is logged for checking the texts. Run
+  `-run 'TestThePacksLabs/<lab>'` after touching a lab; new labs carry solutions on every non-quiz step.
+  `TestThePacksManifestChallenges`' subtests are `<pack>/<id>`.
 - Manifest challenges (the default kind; `manifest.go`, content-model.md): judged deterministically, never by an
   agent. `Guard` refuses before any sandbox (422 `/problems/invalid-manifest`); the sandbox's setup is `CapSteps`
   (Pod Security baseline, LimitRange + ResourceQuota `academy-cap`, and the learner's ServiceAccount `academy-cap`

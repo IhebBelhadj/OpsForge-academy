@@ -248,6 +248,10 @@ func packErrors(pk *loaded, otherLabs, courses map[string]bool, p *problems) {
 			if open, ok := step["open"]; ok && !slices.Contains(files, open.(string)) {
 				p.add("%sopens %s, which is not in files", at, open)
 			}
+			if _, ok := step["solution"]; ok {
+				solution, _ := stepList(step["solution"])
+				p.steps(at+"solution: ", lab.StepSet{Steps: solution, NoFaults: true})
+			}
 			check := step["check"].(map[string]any)
 			kind := sortedKeys(check)[0]
 			if !slices.Contains(checks, kind) {

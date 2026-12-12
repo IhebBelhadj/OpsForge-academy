@@ -80,7 +80,7 @@ func TestCourseHasItsSectionsInOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Hash != "b3d542b56ecd0d9c" || len(c.Outcomes) != 2 || len(c.Sections) != 1 || c.Sections[0].Title != "Pods" {
+	if c.Hash != "69d7155748ced91a" || len(c.Outcomes) != 2 || len(c.Sections) != 1 || c.Sections[0].Title != "Pods" {
 		t.Fatalf("%+v", c)
 	}
 	var types []string

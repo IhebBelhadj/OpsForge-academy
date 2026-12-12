@@ -23,20 +23,21 @@ import (
 // liveUser marks the sandboxes this test makes (their label names the user).
 const liveUser = 4242
 
-// packs is the Content port over compiled packs: their challenges by id, their packs' documents.
+// packs is the Content port over compiled packs: their challenges by "<pack>/<id>" (the course argument names the
+// pack, so two packs may share an id), their packs' documents.
 type packs struct {
 	challenges map[string]json.RawMessage
-	pack       map[string]string // challenge id -> pack id
+	pack       map[string]string // "<pack>/<id>" -> pack id
 	packs      map[string]json.RawMessage
 }
 
-func (p packs) Content(_ context.Context, _, id string) (catalog.ItemRef, catalog.Entry, error) {
-	raw, ok := p.challenges[id]
+func (p packs) Content(_ context.Context, pack, id string) (catalog.ItemRef, catalog.Entry, error) {
+	raw, ok := p.challenges[pack+"/"+id]
 	if !ok {
 		return catalog.ItemRef{}, catalog.Entry{}, catalog.ErrNotFound
 	}
 	return catalog.ItemRef{ID: id, Type: catalog.ItemChallenge, Hash: "live"},
-		catalog.Entry{Kind: catalog.KindChallenge, Key: id, PackID: p.pack[id], Doc: raw}, nil
+		catalog.Entry{Kind: catalog.KindChallenge, Key: id, PackID: pack, Doc: raw}, nil
 }
 
 func (p packs) Entry(_ context.Context, _ catalog.Kind, key string) (catalog.Entry, error) {
@@ -75,7 +76,7 @@ func compiled(t *testing.T, client *opsforgeapi.Client, dirs ...string) packs {
 				}
 				var meta struct{ ID string }
 				_ = json.Unmarshal(raw, &meta)
-				out.challenges[meta.ID], out.pack[meta.ID] = raw, id
+				out.challenges[id+"/"+meta.ID], out.pack[id+"/"+meta.ID] = raw, id
 			}
 		}
 	}
@@ -166,33 +167,36 @@ func TestThePacksManifestChallenges(t *testing.T) {
 			}
 		}
 	}
-	submit := func(t *testing.T, id string, files map[string]string) challenge.Outcome {
+	// key is "<pack>/<id>": the pack goes as the course
+	submit := func(t *testing.T, key string, files map[string]string) challenge.Outcome {
 		t.Helper()
 		start := time.Now()
+		pack, id, _ := strings.Cut(key, "/")
 		op := whenFree(t, func() (operations.Operation, error) {
-			return w.svc.SubmitFiles(ctx, liveUser, "live", id, files)
+			return w.svc.SubmitFiles(ctx, liveUser, pack, id, files)
 		})
 		o := outcome(t, op)
-		t.Logf("%s: %s in %.1f s (ready in %.1f s)", id, o.Verdict, time.Since(start).Seconds(), o.Seconds)
+		t.Logf("%s: %s in %.1f s (ready in %.1f s)", key, o.Verdict, time.Since(start).Seconds(), o.Seconds)
 		return o
 	}
-	for id, raw := range content.challenges {
+	for key, raw := range content.challenges {
 		d, _ := challenge.Decode(raw)
 		var meta struct{ Starter map[string]string }
 		_ = json.Unmarshal(raw, &meta)
-		t.Run(id, func(t *testing.T) {
+		t.Run(key, func(t *testing.T) {
 			start := time.Now()
+			pack, item, _ := strings.Cut(key, "/")
 			op := whenFree(t, func() (operations.Operation, error) {
-				return w.svc.RunFiles(ctx, liveUser, "live", id, d.Solution)
+				return w.svc.RunFiles(ctx, liveUser, pack, item, d.Solution)
 			})
 			if o := outcome(t, op); o.Verdict != challenge.Accepted {
 				t.Fatalf("the solution's dry run: %+v", o)
 			}
-			t.Logf("%s: run in %.1f s", id, time.Since(start).Seconds())
-			if o := submit(t, id, d.Solution); o.Verdict != challenge.Accepted {
+			t.Logf("%s: run in %.1f s", key, time.Since(start).Seconds())
+			if o := submit(t, key, d.Solution); o.Verdict != challenge.Accepted {
 				t.Fatalf("the solution: %+v", o)
 			}
-			if o := submit(t, id, meta.Starter); o.Verdict == challenge.Accepted {
+			if o := submit(t, key, meta.Starter); o.Verdict == challenge.Accepted {
 				t.Fatalf("the starter is accepted: %+v", o)
 			}
 		})

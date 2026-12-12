@@ -98,7 +98,7 @@ func (s *Service) Start(ctx context.Context, user int64, labID, course, item str
 			release()
 		}
 	}()
-	pending, err := s.lab.Create(ctx, s.request(user, def))
+	pending, err := s.lab.Create(ctx, def.SandboxRequest(user))
 	if err != nil {
 		return Attempt{}, operations.Operation{}, refusal(err)
 	}
@@ -144,12 +144,6 @@ func (s *Service) begin(ctx context.Context, a Attempt, pending lab.Pending, rel
 // request is def's sandbox for user. It always requires faults: besides its setup, the learner's terminal can break
 // links (`opsforge partition`, `degrade`: several labs ask for it), so OpsForge heals the lab when it deletes the
 // sandbox, as Phase 10 healed after every lab. Such a sandbox runs alone, as labs do here (one at a time).
-func (s *Service) request(user int64, def Definition) lab.SandboxRequest {
-	return lab.SandboxRequest{Kind: "lab", Label: fmt.Sprintf("lab %s (user %d)", def.ID, user),
-		Requires:  lab.Requires{Layout: def.Layout, Needs: def.Needs, Faults: true, ClusterChanges: def.ClusterChanges},
-		Namespace: def.Namespace, Files: def.Files, Setup: def.Setup, Teardown: def.Teardown}
-}
-
 // refusal is why OpsForge would not make a sandbox, as this module's errors.
 func refusal(err error) error {
 	switch {

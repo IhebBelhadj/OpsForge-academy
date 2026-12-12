@@ -2,6 +2,8 @@ extends: default
 
 ignore: |
   .git/
+  .claude/
+  .superpowers/
   web/node_modules/
   web/pnpm-lock.yaml
   # YAML 1.1 edge cases on purpose (octal, yes/no, ...): the compiler must read them as PyYAML did

@@ -28,3 +28,5 @@ steps:
     body: Apply `hello.yaml` in `${ns}`.
     open: hello.yaml
     check: { confirm: Applied }
+    solution:
+      - run: { cmd: "opsforge kubectl -n ${ns} apply -f hello.yaml" }

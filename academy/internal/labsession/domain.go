@@ -114,6 +114,8 @@ type Step struct {
 	ID    string
 	Check Check
 	Hints []string
+	// Solution is learner work that passes the step (OpsForge steps): never shown, replayed by the live test.
+	Solution []json.RawMessage
 }
 
 // Check is how a step passes: Probe for a probe, Answer/Explain for a quiz, nothing for a confirm.
@@ -122,6 +124,13 @@ type Check struct {
 	Probe   *lab.ProbeRequest
 	Answer  int
 	Explain string
+}
+
+// SandboxRequest is the sandbox an attempt of this lab runs in, labelled with its user.
+func (d Definition) SandboxRequest(user int64) lab.SandboxRequest {
+	return lab.SandboxRequest{Kind: "lab", Label: fmt.Sprintf("lab %s (user %d)", d.ID, user),
+		Requires:  lab.Requires{Layout: d.Layout, Needs: d.Needs, Faults: true, ClusterChanges: d.ClusterChanges},
+		Namespace: d.Namespace, Files: d.Files, Setup: d.Setup, Teardown: d.Teardown}
 }
 
 // Decode reads a lab entry and its pack's entry (the hint penalty).
@@ -137,9 +146,10 @@ func Decode(labEntry, pack catalog.Entry) (Definition, error) {
 			ClusterChanges   []string `json:"cluster_changes"`
 			Setup, Teardown  []json.RawMessage
 			Steps            []struct {
-				ID    string
-				Hints []string
-				Check map[string]json.RawMessage
+				ID       string
+				Hints    []string
+				Check    map[string]json.RawMessage
+				Solution []json.RawMessage
 			}
 		}
 	}
@@ -167,7 +177,7 @@ func Decode(labEntry, pack catalog.Entry) (Definition, error) {
 		if err != nil {
 			return Definition{}, fmt.Errorf("lab %s step %s: %w", labEntry.Key, s.ID, err)
 		}
-		d.Steps = append(d.Steps, Step{ID: s.ID, Check: c, Hints: s.Hints})
+		d.Steps = append(d.Steps, Step{ID: s.ID, Check: c, Hints: s.Hints, Solution: s.Solution})
 	}
 	return d, nil
 }

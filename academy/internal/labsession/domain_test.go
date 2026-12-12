@@ -57,3 +57,29 @@ func TestDecodeTheGoldenLab(t *testing.T) {
 		t.Fatal("an unknown check was accepted")
 	}
 }
+
+func TestDecodeReadsSolutions(t *testing.T) {
+	doc := `{"body":{"steps":[{"id":"a","check":{"confirm":"Done"}},
+		{"id":"b","check":{"confirm":"Done"},"solution":[{"run":{"cmd":"true"}}]}]}}`
+	def, err := labsession.Decode(catalog.Entry{Key: "l", Doc: json.RawMessage(doc)}, catalog.Entry{Doc: json.RawMessage(`{}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if def.Steps[0].Solution != nil || len(def.Steps[1].Solution) != 1 {
+		t.Fatalf("%+v", def.Steps)
+	}
+}
+
+func TestSandboxRequest(t *testing.T) {
+	doc := `{"needs":["k3s"],"files":{"a.yaml":"x"},"body":{"namespace":"auto","setup":[{"run":{"cmd":"s"}}],
+		"teardown":[{"run":{"cmd":"t"}}],"steps":[{"id":"a","check":{"confirm":"Done"}}]}}`
+	def, err := labsession.Decode(catalog.Entry{Key: "l", Doc: json.RawMessage(doc)}, catalog.Entry{Doc: json.RawMessage(`{}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := def.SandboxRequest(7)
+	if req.Kind != "lab" || req.Label != "lab l (user 7)" || !req.Requires.Faults || !req.Namespace ||
+		len(req.Setup) != 1 || len(req.Teardown) != 1 || req.Files["a.yaml"] != "x" || req.Requires.Needs[0] != "k3s" {
+		t.Fatalf("%+v", req)
+	}
+}

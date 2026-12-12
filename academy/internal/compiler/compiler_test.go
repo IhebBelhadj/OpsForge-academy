@@ -489,14 +489,14 @@ func TestStepsAreCheckedByTheToolchainInOneCall(t *testing.T) {
 	if _, err := Compile(context.Background(), src.List, tc, epoch); err != nil {
 		t.Fatal(err)
 	}
-	// the lab's check, find-me's setup and test, first-pod's test
-	if len(tc.sets) != 1 || len(tc.sets[0]) != 4 {
+	// the lab's check and solution, find-me's setup and test, first-pod's test
+	if len(tc.sets) != 1 || len(tc.sets[0]) != 5 {
 		t.Fatalf("calls %v", tc.sets)
 	}
 	for i, s := range tc.sets[0] {
 		expect := 1 // a probe sends its expectations
-		if i == 1 {
-			expect = 0 // find-me's setup has none
+		if i == 1 || i == 2 {
+			expect = 0 // the lab's solution and find-me's setup have none
 		}
 		if !s.NoFaults || len(s.Expect) != expect {
 			t.Fatalf("faults refused everywhere, expect sent with probes (not with a setup): %d %+v", i, s)
@@ -754,5 +754,58 @@ func TestManifestChallengeHashUnchanged(t *testing.T) {
 	}
 	if len(list(e["setup"])) != 0 || len(obj(e["provided"])) != 0 {
 		t.Fatalf("defaults: setup %v, provided %v", e["setup"], e["provided"])
+	}
+}
+
+// A lab step's solution is learner work in OpsForge's step language: checked by the toolchain with faults refused,
+// and a list.
+func TestLabSolutionsAreChecked(t *testing.T) {
+	withSolution := func(solution any) string {
+		dir := pack(t)
+		edit(t, dir+"/labs/meet-the-cluster.yml", func(m map[string]any) {
+			m["steps"].([]any)[1].(map[string]any)["solution"] = solution
+		})
+		return dir
+	}
+
+	dir := withSolution([]any{map[string]any{"run": map[string]any{"cmd": "true"}}})
+	src, err := Folders(filepath.Dir(dir), []string{dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer src.Close()
+	tc := &toolchain{}
+	data, err := Compile(context.Background(), src.List, tc, epoch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b bundle
+	if err := json.Unmarshal(data, &b); err != nil || len(b.Errors) != 0 {
+		t.Fatalf("%v %v", b.Errors, err)
+	}
+	found := false
+	for _, s := range tc.sets[0] {
+		if m, _ := s.Steps[0].(map[string]any); m["run"] != nil && fmt.Sprint(m["run"]) == "map[cmd:true]" {
+			found = s.NoFaults
+		}
+	}
+	if !found {
+		t.Fatalf("the solution was not checked with faults refused: %+v", tc.sets)
+	}
+
+	for name, c := range map[string]struct {
+		solution any
+		want     string
+	}{
+		"a fault":    {[]any{map[string]any{"partition": map[string]any{"a": "b"}}}, "labs/meet-the-cluster/apply: solution: "},
+		"not a list": {"opsforge kubectl apply -f hello.yaml", "labs/meet-the-cluster"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := withSolution(c.solution)
+			b := compile(t, filepath.Dir(dir), dir)
+			if !slices.ContainsFunc(b.messages(), func(m string) bool { return strings.Contains(m, c.want) }) {
+				t.Fatalf("no %q in %q", c.want, b.messages())
+			}
+		})
 	}
 }

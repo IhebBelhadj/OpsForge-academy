@@ -201,6 +201,7 @@ setup), `files`, `setup` and `teardown`; OpsForge creates it, and deleting it al
 | `namespace: auto` | the lab uses its sandbox's namespace (created on every cluster, deleted with the sandbox); `${ns}` in texts and commands |
 | `files: [web.yaml, ...]` | copied from `labs/<lab>/files/` into the sandbox's workspace when it is created |
 | step `open: web.yaml` | the step opens this file in the Editor tab |
+| step `solution: [steps]` | what a learner would do to pass the step, in OpsForge's step language (faults refused): never shown (no view has the field); `TestThePacksLabs` replays every lab whose steps all have one (quiz steps need none) on the live lab, and a probe step must fail before its solution and pass after it. New labs carry solutions; a lab with one changes its hash like any edit |
 | `cluster_changes: [...]` | anything outside the namespace (a node taint), shown before starting; teardown must undo it |
 | `reset: setup \| snapshot` | Reset lab: teardown + setup (default), or restore snapshot `academy-baseline` (labs that break the cluster) |
 

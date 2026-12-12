@@ -129,11 +129,11 @@
           "xp": 50
         }
       ],
-      "content_hash": "f78915ebfb3568b6",
+      "content_hash": "b0c52c14d45a50ac",
       "courses": [
         {
           "badge": "intro-done",
-          "content_hash": "b3d542b56ecd0d9c",
+          "content_hash": "69d7155748ced91a",
           "description": "A **tiny** course.\n",
           "id": "k8s-intro",
           "layout": null,
@@ -171,7 +171,7 @@
                   "type": "quiz"
                 },
                 {
-                  "content_hash": "80ddf88a45f08cbd",
+                  "content_hash": "7357c17b93b2beb8",
                   "id": "meet-the-cluster",
                   "minutes": 10,
                   "ref": "meet-the-cluster",
@@ -252,6 +252,13 @@
                 },
                 "id": "apply",
                 "open": "hello.yaml",
+                "solution": [
+                  {
+                    "run": {
+                      "cmd": "opsforge kubectl -n ${ns} apply -f hello.yaml"
+                    }
+                  }
+                ],
                 "title": "Apply a manifest"
               }
             ],
@@ -259,7 +266,7 @@
             "title": "Meet the cluster",
             "xp": 100
           },
-          "content_hash": "80ddf88a45f08cbd",
+          "content_hash": "7357c17b93b2beb8",
           "files": {
             "hello.yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: hello\ndata:\n  greeting: hi\n"
           },
