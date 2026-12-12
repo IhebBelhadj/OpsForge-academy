@@ -40,6 +40,12 @@
         "cluster_changes": {
           "description": "setup changes the cluster outside the sandbox's namespace (teardown undoes it): no other sandbox may exist meanwhile",
           "type": "boolean"
+        },
+        "runtimes": {
+          "description": "Minor 2: program runtimes (step `program`) the lab must have provisioned (its document's `runtimes`)",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["python", "javascript", "go"] }
         }
       }
     },
@@ -74,6 +80,10 @@
           "type": "integer",
           "minimum": 60,
           "maximum": 604800
+        },
+        "environment": {
+          "description": "Minor 1. The environment the sandbox runs in (environment.schema.json's document, checked by OpsForge): creating it reshapes the lab to it first (machines, networks, VPN, K3s), then setup; `environment` steps in its setup and actions patch it. Such a sandbox runs alone; `requires` is checked against this document, not the running lab, and the lab need not be up.",
+          "type": "object"
         }
       }
     },
@@ -160,6 +170,11 @@
       "properties": {
         "contract": { "const": 1 },
         "metrics": { "$ref": "#/$defs/metrics" },
+        "outputs": {
+          "description": "Minor 2: each named program step's output (stdout and stderr, at most 64 KiB), by step name",
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
         "log": { "$ref": "#/$defs/log" },
         "error": { "$ref": "#/$defs/error" }
       }
@@ -236,6 +251,10 @@
               "faults": {
                 "description": "false: fault steps (partition, degrade, ...) are refused, as in a check that only observes the lab",
                 "type": "boolean"
+              },
+              "environment": {
+                "description": "Minor 1. The environment document `environment` steps patch (a sandbox's sandboxInput.environment): each patch is applied in order and the result checked. Without it, environment steps are refused.",
+                "type": "object"
               }
             }
           }
