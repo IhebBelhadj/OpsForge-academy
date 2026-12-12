@@ -84,7 +84,7 @@ func (j *job) sandbox() any {
 
 // New returns an empty lab answering for token.
 func New(token string) *Fake {
-	return &Fake{Token: token, Version: "1.2.0-fake", Minor: 2, Files: memstore.New(), jobs: map[string]*job{},
+	return &Fake{Token: token, Version: "1.3.0-fake", Minor: 3, Files: memstore.New(), jobs: map[string]*job{},
 		sandboxes: map[string]*sandbox{}}
 }
 
