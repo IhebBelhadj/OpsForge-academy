@@ -1,0 +1,124 @@
+title: Meet your cluster
+summary: Read the cluster with kubectl and find where its system pods run.
+minutes: 15
+xp: 100
+layout: stretched
+needs: [k3s]
+namespace: auto
+files: [nodes.txt, coredns-node.txt, traefik-pods.txt]
+concepts: [kubectl, nodes, kube-system]
+briefing: |
+  Before you run anything on a cluster, you look at it. In this lab you list its machines, ask the API server what
+  it serves, and find two of the system's own workloads: CoreDNS, which answers name lookups for every pod, and
+  Traefik, which takes HTTP traffic in at each site.
+
+  You answer by writing into three small files, open in the **Editor** tab (or with `echo` in the terminal). The
+  checks compare your answers with the cluster as it is right now.
+steps:
+  - id: nodes
+    title: Count the nodes
+    open: nodes.txt
+    body: |
+      List the nodes, with their addresses and versions:
+
+      ```
+      opsforge kubectl get nodes -o wide
+      ```
+
+      The `ROLES` column marks the control plane; `INTERNAL-IP` shows each node's site (10.**10**.0.x is in a,
+      10.**20** in b, 10.**30** in c). Write the number of nodes into `nodes.txt`, nothing else, and save.
+    hints:
+      - "`opsforge kubectl get nodes --no-headers | wc -l` counts them for you."
+    check:
+      probe:
+        steps:
+          - run:
+              cmd: >-
+                [ -n "$(tr -d '[:space:]' < nodes.txt)" ] &&
+                [ "$(tr -d '[:space:]' < nodes.txt)" = "$(opsforge kubectl get nodes --no-headers | wc -l)" ]
+            name: answer
+        expect:
+          answer.exit: "== 0"
+    solution:
+      - run: { cmd: "opsforge kubectl get nodes -o wide" }
+      - run: { cmd: "opsforge kubectl get nodes --no-headers | wc -l > nodes.txt" }
+  - id: coredns
+    title: Find CoreDNS
+    open: coredns-node.txt
+    body: |
+      The cluster's own components run as pods in the namespace `kube-system`. List them with the node each one is
+      on:
+
+      ```
+      opsforge kubectl -n kube-system get pods -o wide
+      ```
+
+      Find the CoreDNS pod (its name starts with `coredns-`) and write the name of its node (the `NODE` column)
+      into `coredns-node.txt`.
+    hints:
+      - "Select it by its label: `opsforge kubectl -n kube-system get pods -l k8s-app=kube-dns -o wide`."
+    check:
+      probe:
+        steps:
+          - run:
+              cmd: >-
+                [ -n "$(tr -d '[:space:]' < coredns-node.txt)" ] &&
+                [ "$(tr -d '[:space:]' < coredns-node.txt)" = "$(opsforge kubectl -n kube-system get pods
+                -l k8s-app=kube-dns -o jsonpath='{.items[0].spec.nodeName}')" ]
+            name: answer
+        expect:
+          answer.exit: "== 0"
+    solution:
+      - run: { cmd: "opsforge kubectl -n kube-system get pods -o wide" }
+      - run:
+          cmd: >-
+            opsforge kubectl -n kube-system get pods -l k8s-app=kube-dns -o jsonpath='{.items[0].spec.nodeName}'
+            > coredns-node.txt
+  - id: traefik
+    title: Count Traefik's pods
+    open: traefik-pods.txt
+    body: |
+      Traefik is not a Deployment here but a **DaemonSet**: a controller that runs one pod on every node, so each
+      site takes HTTP traffic in by itself.
+
+      ```
+      opsforge kubectl -n kube-system get daemonsets
+      opsforge kubectl -n kube-system get pods -l app.kubernetes.io/name=traefik -o wide
+      ```
+
+      Write how many Traefik pods run into `traefik-pods.txt`. Compare it with your answer in `nodes.txt`.
+    check:
+      probe:
+        steps:
+          - run:
+              cmd: >-
+                [ -n "$(tr -d '[:space:]' < traefik-pods.txt)" ] &&
+                [ "$(tr -d '[:space:]' < traefik-pods.txt)" = "$(opsforge kubectl -n kube-system get pods
+                -l app.kubernetes.io/name=traefik --no-headers | wc -l)" ]
+            name: answer
+        expect:
+          answer.exit: "== 0"
+    solution:
+      - run: { cmd: "opsforge kubectl -n kube-system get daemonsets" }
+      - run:
+          cmd: >-
+            opsforge kubectl -n kube-system get pods -l app.kubernetes.io/name=traefik --no-headers | wc -l
+            > traefik-pods.txt
+  - id: explore
+    title: Ask the API what it serves
+    body: |
+      Two more questions you can always ask a cluster:
+
+      ```
+      opsforge kubectl cluster-info
+      opsforge kubectl api-resources
+      ```
+
+      `cluster-info` gives the API server's address, the one door every client goes through. `api-resources`
+      lists every kind of object the cluster knows, its short name (`po` for pods, `deploy` for Deployments,
+      `svc` for Services) and whether it lives in a namespace. You will meet most of the first column in this
+      course.
+    check: { confirm: Done }
+    solution:
+      - run: { cmd: "opsforge kubectl cluster-info" }
+      - run: { cmd: "opsforge kubectl api-resources | head -20" }

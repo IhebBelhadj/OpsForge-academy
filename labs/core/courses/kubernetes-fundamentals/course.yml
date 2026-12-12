@@ -23,9 +23,11 @@ badge: kubernetes-regions
 sections:
   - title: Kubernetes and your cluster
     items:
+      - lecture: from-containers-to-orchestration
       - lecture: control-plane-and-nodes
       - lecture: desired-state
       - quiz: architecture-check
+      - lab: meet-your-cluster
   - title: Labels and the shape of the cluster
     items:
       - lecture: labels-and-selectors
