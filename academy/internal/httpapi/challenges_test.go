@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/httpapi"
@@ -69,7 +70,7 @@ func TestRunSubmitAndTheSolution(t *testing.T) {
 	rec = get(t, b, sumItem+"/submissions", submissionsOp)
 	list := decode[httpapi.SubmissionList](t, rec.Body.Bytes())
 	if rec.Code != 200 || len(list.Submissions) != 2 || list.Submissions[0].Verdict != "accepted" ||
-		list.Submissions[1].Code != "wrong" || list.Submissions[1].Result.Cases[0].N != 1 {
+		deref(list.Submissions[1].Code) != "wrong" || list.Submissions[1].Result.Cases[0].N != 1 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	rec = get(t, b, sumItem+"/solution", solutionOp)
@@ -98,7 +99,8 @@ func TestCodeRefusals(t *testing.T) {
 		setup          func()
 	}{
 		{"/api/v1/courses/k8s-intro/items/nope/runs", runsOp, py, 404, "/problems/not-found", nil},
-		{"/api/v1/courses/k8s-intro/items/first-pod/runs", runsOp, py, 409, "/problems/not-a-code-challenge", nil},
+		{"/api/v1/courses/k8s-intro/items/first-pod/runs", runsOp, py, 422, "/problems/wrong-request", nil},
+		{"/api/v1/courses/k8s-intro/items/what-is-a-pod/runs", runsOp, py, 409, "/problems/not-a-code-challenge", nil},
 		{sumItem + "/runs", runsOp, `{"language":"javascript","code":"x"}`, 422, "/problems/bad-language", nil},
 		{sumItem + "/runs", runsOp, py, 409, "/problems/lab-busy", func() {
 			w.opsforge.Refuse = func(json.RawMessage) *opsforgefake.Refusal {
@@ -130,7 +132,7 @@ func TestCodeRefusals(t *testing.T) {
 		}
 		w.wait(t)
 	}
-	if rec := post(t, b, "/api/v1/courses/k8s-intro/items/first-pod/submissions", submissionsOp, py); rec.Code != 409 {
+	if rec := post(t, b, "/api/v1/courses/k8s-intro/items/first-pod/submissions", submissionsOp, py); rec.Code != 422 {
 		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
 	for _, op := range []string{submissionsOp, solutionOp} {
@@ -154,4 +156,157 @@ func deref(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+const (
+	firstPod  = "/api/v1/courses/k8s-intro/items/first-pod"
+	hintsOp   = "/api/v1/courses/{course}/items/{item}/hints"
+	podSolved = `{"files":{"pod.yaml":"apiVersion: v1\nkind: Pod\nmetadata:\n  name: web\nspec:\n  containers: [{name: web, image: traefik/whoami}]\n"}}`
+)
+
+// cluster makes the fake OpsForge answer manifest judging: dry runs and the apply exit with exit (kubectl's words
+// out), the wait reports ready, and every probe passes unless failing.
+func cluster(w *world, exit float64, out string, failing bool) {
+	w.opsforge.Action = func(_ string, in json.RawMessage) (any, error) {
+		var doc struct{ Steps []map[string]any }
+		_ = json.Unmarshal(in, &doc)
+		metrics, outputs := map[string]float64{}, map[string]string{}
+		for _, st := range doc.Steps {
+			name, _ := st["name"].(string)
+			switch {
+			case strings.HasPrefix(name, "dry-") || name == "apply":
+				metrics[name+".exit"], outputs[name] = exit, out
+			case name == "ready":
+				metrics["ready.ok"] = 1
+			}
+		}
+		return map[string]any{"contract": 1, "metrics": metrics, "outputs": outputs, "log": []string{}, "error": nil}, nil
+	}
+	w.failProbes(failing)
+}
+
+// manifestJudged posts to first-pod's runs or submissions and reads the finished operation's outcome.
+func manifestJudged(t *testing.T, w *world, b *browser, what, op, body string) httpapi.ChallengeOutcome {
+	t.Helper()
+	rec := post(t, b, firstPod+"/"+what, op, body)
+	if rec.Code != 202 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	w.wait(t)
+	done := get(t, b, "/api/v1/operations/"+decode[httpapi.Operation](t, rec.Body.Bytes()).Id, opOp)
+	got := decode[httpapi.Operation](t, done.Body.Bytes())
+	out, err := got.Result.AsChallengeOutcome()
+	if got.Status != "done" || err != nil {
+		t.Fatalf("%s %v", done.Body, err)
+	}
+	return out
+}
+
+func TestAManifestChallengeIsShownWithItsProvidedFiles(t *testing.T) {
+	w := newCodeWorld(t)
+	b := signIn(t, apiServer(t, w.deps))
+	rec := get(t, b, "/api/v1/courses/k8s-intro/items/find-me", "/api/v1/courses/{course}/items/{item}")
+	c := decode[httpapi.Item](t, rec.Body.Bytes()).Challenge
+	if rec.Code != 200 || c == nil || c.Code != nil || !strings.Contains(c.Provided["web.yaml"], "kind: Deployment") ||
+		c.Starter["svc.yaml"] == "" || c.HintsOpened != 0 || c.Hints != 1 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if strings.Contains(rec.Body.String(), "apply -f web.yaml") || strings.Contains(rec.Body.String(), "endpointslices") {
+		t.Fatalf("setup or probe steps leaked: %s", rec.Body)
+	}
+}
+
+func TestManifestRunSubmitAndTheSolution(t *testing.T) {
+	w := newCodeWorld(t)
+	b := signIn(t, apiServer(t, w.deps))
+	cluster(w, 0, "pod/web created (server dry run)", false)
+	run := manifestJudged(t, w, b, "runs", runsOp, podSolved)
+	if run.Verdict != "accepted" || run.Files == nil || len(*run.Files) != 1 || !(*run.Files)[0].Ok ||
+		run.Language != nil || run.Submission != nil {
+		t.Fatalf("%+v", run)
+	}
+	cluster(w, 1, `error: unknown field "spec.contaner"`, false)
+	bad := manifestJudged(t, w, b, "runs", runsOp, podSolved)
+	if bad.Verdict != "invalid_manifest" || !strings.Contains((*bad.Files)[0].Output, "contaner") {
+		t.Fatalf("%+v", bad)
+	}
+	cluster(w, 0, "", true)
+	wrong := manifestJudged(t, w, b, "submissions", submissionsOp, podSolved)
+	if wrong.Verdict != "wrong_answer" || wrong.Tests == nil || (*wrong.Tests)[0].Status != "failed" ||
+		(*wrong.Tests)[0].Expectations == nil || wrong.Submission == nil {
+		t.Fatalf("%+v", wrong)
+	}
+	cluster(w, 0, "", false)
+	right := manifestJudged(t, w, b, "submissions", submissionsOp, podSolved)
+	if right.Verdict != "accepted" || right.Xp != 50 || (*right.Tests)[0].Status != "passed" {
+		t.Fatalf("%+v", right)
+	}
+	rec := get(t, b, firstPod+"/submissions", submissionsOp)
+	list := decode[httpapi.SubmissionList](t, rec.Body.Bytes())
+	if rec.Code != 200 || len(list.Submissions) != 2 || list.Submissions[0].Language != "yaml" ||
+		list.Submissions[0].Files == nil || (*list.Submissions[0].Files)["pod.yaml"] == "" || list.Submissions[0].Code != nil {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	rec = get(t, b, firstPod+"/solution", solutionOp)
+	if sol := decode[httpapi.Solution](t, rec.Body.Bytes()); rec.Code != 200 ||
+		!strings.Contains(sol.Files["pod.yaml"], "traefik/whoami") {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestManifestRefusals(t *testing.T) {
+	w := newCodeWorld(t)
+	b := signIn(t, apiServer(t, w.deps))
+	created := 0
+	w.opsforge.Refuse = func(json.RawMessage) *opsforgefake.Refusal { created++; return nil }
+	for _, c := range []struct {
+		path, op, body, problem string
+	}{
+		{firstPod + "/submissions", submissionsOp, `{"files":{"pod.yaml":"apiVersion: v1\nkind: Namespace\nmetadata: {name: x}\n"}}`,
+			"/problems/invalid-manifest"},
+		{firstPod + "/runs", runsOp, `{"files":{"other.yaml":"x: 1\n"}}`, "/problems/invalid-manifest"},
+		{sumItem + "/submissions", submissionsOp, podSolved, "/problems/wrong-request"},
+		{firstPod + "/submissions", submissionsOp, `{"language":"python","code":"x"}`, "/problems/wrong-request"},
+	} {
+		rec := post(t, b, c.path, c.op, c.body)
+		if p := decode[httpapi.Problem](t, rec.Body.Bytes()); rec.Code != 422 || p.Type != c.problem ||
+			p.Detail == nil || *p.Detail == "" {
+			t.Errorf("%s %s: %d %s", c.path, c.body, rec.Code, rec.Body)
+		}
+	}
+	if created != 0 {
+		t.Fatalf("refused requests asked for %d sandboxes", created)
+	}
+}
+
+func TestChallengeHints(t *testing.T) {
+	w := newCodeWorld(t)
+	b := signIn(t, apiServer(t, w.deps))
+	rec := post(t, b, firstPod+"/hints", hintsOp, "")
+	h := decode[httpapi.ChallengeHint](t, rec.Body.Bytes())
+	if rec.Code != 200 || h.Index != 0 || h.Hint != "The kind is Pod." || h.HintsUsed != 1 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	for _, c := range []struct {
+		path    string
+		status  int
+		problem string
+	}{
+		{firstPod + "/hints", 409, "/problems/no-more-hints"},
+		{"/api/v1/courses/k8s-intro/items/what-is-a-pod/hints", 409, "/problems/not-a-code-challenge"},
+		{"/api/v1/courses/k8s-intro/items/nope/hints", 404, "/problems/not-found"},
+	} {
+		rec := post(t, b, c.path, hintsOp, "")
+		if rec.Code != c.status || decode[httpapi.Problem](t, rec.Body.Bytes()).Type != c.problem {
+			t.Errorf("%s: %d %s", c.path, rec.Code, rec.Body)
+		}
+	}
+	rec = get(t, b, firstPod, "/api/v1/courses/{course}/items/{item}")
+	if c := decode[httpapi.Item](t, rec.Body.Bytes()).Challenge; c.HintsOpened != 1 {
+		t.Fatalf("%s", rec.Body)
+	}
+	cluster(w, 0, "", false)
+	if right := manifestJudged(t, w, b, "submissions", submissionsOp, podSolved); right.Xp != 45 {
+		t.Fatalf("one hint at the pack's 0.1: %+v", right)
+	}
 }

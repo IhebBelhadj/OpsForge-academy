@@ -40,6 +40,8 @@ const twoSum: Schemas["Item"] = {
     time_limit_s: 10,
     tests: [],
     hints: 0,
+    hints_opened: 0,
+    provided: {},
     code: {
       function: "twoSum",
       params: ["nums", "target"],

@@ -166,6 +166,7 @@ type Challenge struct {
 	Statement  string
 	Files      []string
 	Starter    map[string]string
+	Provided   map[string]string // files the grader brings (a manifest challenge's provided/), shown read-only
 	TimeLimitS int
 	Tests      []string
 	Hints      int // how many there are; each is opened at a cost
@@ -311,7 +312,7 @@ func ChallengeView(e Entry) (*Challenge, error) {
 		Difficulty, Statement string
 		XP                    int
 		Needs, Files, Hints   []string
-		Starter               map[string]string
+		Starter, Provided     map[string]string
 		TimeLimitS            int `json:"time_limit_s"`
 		Tests                 []struct{ Name string }
 		Kind, Function        string
@@ -324,7 +325,8 @@ func ChallengeView(e Entry) (*Challenge, error) {
 		return nil, fmt.Errorf("challenge %s: %w", e.Key, err)
 	}
 	c := &Challenge{Difficulty: doc.Difficulty, XP: doc.XP, Needs: doc.Needs, Statement: doc.Statement,
-		Files: doc.Files, Starter: doc.Starter, TimeLimitS: doc.TimeLimitS, Hints: len(doc.Hints)}
+		Files: doc.Files, Starter: doc.Starter, Provided: doc.Provided, TimeLimitS: doc.TimeLimitS,
+		Hints: len(doc.Hints)}
 	for _, t := range doc.Tests {
 		c.Tests = append(c.Tests, t.Name)
 	}

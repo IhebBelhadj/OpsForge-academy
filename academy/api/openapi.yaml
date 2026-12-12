@@ -243,23 +243,52 @@ paths:
         "401": { $ref: "#/components/responses/NoSession" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/courses/{course}/items/{item}/hints:
+    parameters:
+      - { name: course, in: path, required: true, schema: { type: string } }
+      - { name: item, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: openChallengeHint
+      summary: Open the next hint of a challenge
+      description: >-
+        Hints open in order; each one opened lowers the XP of the first accepted submission (the pack's hint
+        penalty), never below half.
+      tags: [challenges]
+      responses:
+        "200":
+          description: The hint.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChallengeHint" }
+        "401": { $ref: "#/components/responses/NoSession" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: >-
+            The item is not a challenge (/problems/not-a-code-challenge) or every hint is open
+            (/problems/no-more-hints).
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
   /api/v1/courses/{course}/items/{item}/runs:
     parameters:
       - { name: course, in: path, required: true, schema: { type: string } }
       - { name: item, in: path, required: true, schema: { type: string } }
     post:
       operationId: runCode
-      summary: Run code on a coding challenge's examples
+      summary: Run code on a coding challenge's examples, or check a manifest challenge's files
       description: >-
-        Calls the learner's function on the challenge's sample cases in a sandbox on OpsForge (a pod with no network,
-        the language's runtime and the challenge's time limit) and compares what it returned with each case's answer.
+        A coding challenge (CodeRequest): calls the learner's function on the challenge's sample cases in a sandbox on
+        OpsForge (a pod with no network, the language's runtime and the challenge's time limit) and compares what it
+        returned with each case's answer. A manifest challenge (ManifestRequest): the files are guarded, then each is
+        applied with a server dry run in a sandbox of their own (the result's files: kubectl's words per file).
         Runs in the background (202; the operation's result is a ChallengeOutcome). Nothing is recorded.
       tags: [challenges]
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/CodeRequest" }
+            schema: { $ref: "#/components/schemas/ChallengeRequest" }
       responses:
         "202":
           description: Accepted; the operation judges the code (its result is a ChallengeOutcome).
@@ -271,13 +300,16 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >-
-            The item is not a coding challenge (/problems/not-a-code-challenge), the lab is busy (/problems/lab-busy),
-            down (/problems/lab-down) or lacks the language's runtime (/problems/lab-unavailable).
+            The item is not a challenge (/problems/not-a-code-challenge), the lab is busy (/problems/lab-busy), down
+            (/problems/lab-down) or lacks what the challenge needs (/problems/lab-unavailable).
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
         "422":
-          description: A language the challenge does not offer (/problems/bad-language) or code over 64 KiB (/problems/code-too-large).
+          description: >-
+            A language the challenge does not offer (/problems/bad-language), code over 64 KiB
+            (/problems/code-too-large), code for a manifest challenge or files for a coding one
+            (/problems/wrong-request), or files the grader refuses (/problems/invalid-manifest: detail says why).
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
@@ -292,17 +324,20 @@ paths:
       - { name: item, in: path, required: true, schema: { type: string } }
     post:
       operationId: submitCode
-      summary: Submit code to a coding challenge
+      summary: Submit code to a coding challenge, or manifests to a manifest challenge
       description: >-
-        Judges the learner's function on every case, hidden ones too, as runCode does, and records the submission
-        with its verdict (unless OpsForge could not judge it: verdict error). The first accepted submission earns the
-        challenge's XP and completes the item. Runs in the background (202; the result is a ChallengeOutcome).
+        Code: judges the learner's function on every case, hidden ones too, as runCode does. Manifests: the files are
+        guarded, applied in a sandbox of their own (namespace capped, Pod Security baseline, the challenge's provided
+        objects), waited for until ready within the time limit, then each test runs (the result's tests). The
+        submission is recorded with its verdict (unless OpsForge could not judge it: verdict error). The first
+        accepted submission earns the challenge's XP, less its opened hints, and completes the item. Runs in the
+        background (202; the result is a ChallengeOutcome).
       tags: [challenges]
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/CodeRequest" }
+            schema: { $ref: "#/components/schemas/ChallengeRequest" }
       responses:
         "202":
           description: Accepted; the operation judges the code (its result is a ChallengeOutcome).
@@ -314,13 +349,16 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: >-
-            The item is not a coding challenge (/problems/not-a-code-challenge), the lab is busy (/problems/lab-busy),
-            down (/problems/lab-down) or lacks the language's runtime (/problems/lab-unavailable).
+            The item is not a challenge (/problems/not-a-code-challenge), the lab is busy (/problems/lab-busy), down
+            (/problems/lab-down) or lacks what the challenge needs (/problems/lab-unavailable).
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
         "422":
-          description: A language the challenge does not offer (/problems/bad-language) or code over 64 KiB (/problems/code-too-large).
+          description: >-
+            A language the challenge does not offer (/problems/bad-language), code over 64 KiB
+            (/problems/code-too-large), code for a manifest challenge or files for a coding one
+            (/problems/wrong-request), or files the grader refuses (/problems/invalid-manifest: detail says why).
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
@@ -1324,7 +1362,7 @@ components:
         questions: { type: integer, description: Questions per attempt }
     ChallengeView:
       type: object
-      required: [difficulty, xp, needs, statement, files, starter, time_limit_s, tests, hints]
+      required: [difficulty, xp, needs, statement, files, starter, provided, time_limit_s, tests, hints, hints_opened]
       additionalProperties: false
       properties:
         difficulty: { type: string, enum: [easy, medium, hard] }
@@ -1336,9 +1374,14 @@ components:
           type: object
           description: Starting content per file
           additionalProperties: { type: string }
+        provided:
+          type: object
+          description: Files the challenge brings (applied by the grader before the learner's), shown read-only
+          additionalProperties: { type: string }
         time_limit_s: { type: integer }
         tests: { $ref: "#/components/schemas/Strings", description: The test cases' names }
         hints: { type: integer, description: How many hints there are }
+        hints_opened: { type: integer, description: How many the learner opened (openChallengeHint) }
         code: { $ref: "#/components/schemas/CodeChallengeView" }
     CodeChallengeView:
       type: object
@@ -1369,6 +1412,47 @@ components:
       properties:
         args: { type: array, items: {}, description: The function's arguments }
         want: { description: The answer }
+    ChallengeRequest:
+      description: Code for a coding challenge, or files for a manifest challenge.
+      oneOf:
+        - { $ref: "#/components/schemas/CodeRequest" }
+        - { $ref: "#/components/schemas/ManifestRequest" }
+    ManifestRequest:
+      type: object
+      required: [files]
+      additionalProperties: false
+      properties:
+        files:
+          type: object
+          description: The challenge's files (its view's files), name -> content
+          additionalProperties: { type: string }
+    ChallengeHint:
+      type: object
+      required: [index, hint, hints_used]
+      additionalProperties: false
+      properties:
+        index: { type: integer, description: The hint's number, from 0 }
+        hint: { type: string, description: Markdown }
+        hints_used: { type: integer, description: The learner's count after this one }
+    FileResult:
+      type: object
+      required: [name, ok, output]
+      additionalProperties: false
+      properties:
+        name: { type: string }
+        ok: { type: boolean, description: The API server accepted it (a server dry run) }
+        output: { type: string, description: kubectl's words }
+    TestResult:
+      type: object
+      required: [name, status]
+      additionalProperties: false
+      properties:
+        name: { type: string }
+        status: { type: string, enum: [passed, failed, not_run] }
+        expectations:
+          type: array
+          description: The failed test's (what it measured; never how)
+          items: { $ref: "#/components/schemas/Expectation" }
     CodeRequest:
       type: object
       required: [language, code]
@@ -1378,7 +1462,8 @@ components:
         code: { type: string, description: The learner's solution file (solution.py, solution.js or solution.go) }
     Verdict:
       type: string
-      enum: [accepted, wrong_answer, runtime_error, compile_error, time_limit_exceeded, memory_limit_exceeded, error]
+      enum: [accepted, wrong_answer, runtime_error, compile_error, time_limit_exceeded, memory_limit_exceeded,
+             invalid_manifest, error]
       description: error is OpsForge failing to judge (not recorded, not the learner's fault)
     CaseResult:
       type: object
@@ -1394,12 +1479,14 @@ components:
         ms: { type: number, format: double }
     ChallengeOutcome:
       type: object
-      required: [verdict, passed, total, cases, output, seconds, language, xp]
+      required: [verdict, passed, total, cases, output, seconds, xp]
       additionalProperties: false
       description: >-
-        What judging code did. cases are every example for a run; for a submission only the first failing case
-        (the hidden cases' arguments are not shown) and passed counts the cases before it. output is what the program
-        printed itself (compiler errors included).
+        What judging did. Code: cases are every example for a run; for a submission only the first failing case
+        (the hidden cases' arguments are not shown) and passed counts the cases before it; output is what the program
+        printed itself (compiler errors included); language is set. Manifests: files for a run (each file's dry run),
+        tests for a submission (passed counts the tests that passed), output kubectl's refusal or, when nothing became
+        ready, the pods and the last events; cases is empty.
       properties:
         verdict: { $ref: "#/components/schemas/Verdict" }
         passed: { type: integer }
@@ -1411,16 +1498,26 @@ components:
         seconds: { type: number, format: double }
         error: { type: string }
         language: { $ref: "#/components/schemas/CodeLanguage" }
+        files:
+          type: array
+          items: { $ref: "#/components/schemas/FileResult" }
+        tests:
+          type: array
+          items: { $ref: "#/components/schemas/TestResult" }
         submission: { type: integer, format: int64, description: The recorded submission (submit only) }
         xp: { type: integer }
     Submission:
       type: object
-      required: [id, language, code, verdict, passed, total, seconds, xp, submitted_at, result]
+      required: [id, language, verdict, passed, total, seconds, xp, submitted_at, result]
       additionalProperties: false
       properties:
         id: { type: integer, format: int64 }
-        language: { $ref: "#/components/schemas/CodeLanguage" }
-        code: { type: string }
+        language: { type: string, enum: [python, javascript, go, yaml], description: yaml for manifests }
+        code: { type: string, description: A code submission's file }
+        files:
+          type: object
+          description: A manifest submission's files
+          additionalProperties: { type: string }
         verdict: { $ref: "#/components/schemas/Verdict" }
         passed: { type: integer }
         total: { type: integer }

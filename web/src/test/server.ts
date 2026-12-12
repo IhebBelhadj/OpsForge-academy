@@ -159,6 +159,8 @@ export const fixtures = {
         time_limit_s: 60,
         tests: ["pod is ready"],
         hints: 1,
+        hints_opened: 0,
+        provided: {},
       },
     },
   } satisfies Record<string, Schemas["Item"]>,

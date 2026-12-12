@@ -274,6 +274,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{course}/items/{item}/hints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course: string;
+                item: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open the next hint of a challenge
+         * @description Hints open in order; each one opened lowers the XP of the first accepted submission (the pack's hint penalty), never below half.
+         */
+        post: operations["openChallengeHint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courses/{course}/items/{item}/runs": {
         parameters: {
             query?: never;
@@ -287,8 +310,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Run code on a coding challenge's examples
-         * @description Calls the learner's function on the challenge's sample cases in a sandbox on OpsForge (a pod with no network, the language's runtime and the challenge's time limit) and compares what it returned with each case's answer. Runs in the background (202; the operation's result is a ChallengeOutcome). Nothing is recorded.
+         * Run code on a coding challenge's examples, or check a manifest challenge's files
+         * @description A coding challenge (CodeRequest): calls the learner's function on the challenge's sample cases in a sandbox on OpsForge (a pod with no network, the language's runtime and the challenge's time limit) and compares what it returned with each case's answer. A manifest challenge (ManifestRequest): the files are guarded, then each is applied with a server dry run in a sandbox of their own (the result's files: kubectl's words per file). Runs in the background (202; the operation's result is a ChallengeOutcome). Nothing is recorded.
          */
         post: operations["runCode"];
         delete?: never;
@@ -311,8 +334,8 @@ export interface paths {
         get: operations["listSubmissions"];
         put?: never;
         /**
-         * Submit code to a coding challenge
-         * @description Judges the learner's function on every case, hidden ones too, as runCode does, and records the submission with its verdict (unless OpsForge could not judge it: verdict error). The first accepted submission earns the challenge's XP and completes the item. Runs in the background (202; the result is a ChallengeOutcome).
+         * Submit code to a coding challenge, or manifests to a manifest challenge
+         * @description Code: judges the learner's function on every case, hidden ones too, as runCode does. Manifests: the files are guarded, applied in a sandbox of their own (namespace capped, Pod Security baseline, the challenge's provided objects), waited for until ready within the time limit, then each test runs (the result's tests). The submission is recorded with its verdict (unless OpsForge could not judge it: verdict error). The first accepted submission earns the challenge's XP, less its opened hints, and completes the item. Runs in the background (202; the result is a ChallengeOutcome).
          */
         post: operations["submitCode"];
         delete?: never;
@@ -990,11 +1013,17 @@ export interface components {
             starter: {
                 [key: string]: string;
             };
+            /** @description Files the challenge brings (applied by the grader before the learner's), shown read-only */
+            provided: {
+                [key: string]: string;
+            };
             time_limit_s: number;
             /** @description The test cases' names */
             tests: components["schemas"]["Strings"];
             /** @description How many hints there are */
             hints: number;
+            /** @description How many the learner opened (openChallengeHint) */
+            hints_opened: number;
             code?: components["schemas"]["CodeChallengeView"];
         };
         /** @description A coding challenge (absent for a manifest one): the function to write (named per language: two_sum, twoSum, TwoSum), its languages (starter has solution.py, solution.js, solution.go for those), the examples (the sample cases, with their answers) and how many cases a submission is judged on. */
@@ -1018,6 +1047,36 @@ export interface components {
             /** @description The answer */
             want: unknown;
         };
+        /** @description Code for a coding challenge, or files for a manifest challenge. */
+        ChallengeRequest: components["schemas"]["CodeRequest"] | components["schemas"]["ManifestRequest"];
+        ManifestRequest: {
+            /** @description The challenge's files (its view's files), name -> content */
+            files: {
+                [key: string]: string;
+            };
+        };
+        ChallengeHint: {
+            /** @description The hint's number */
+            index: number;
+            /** @description Markdown */
+            hint: string;
+            /** @description The learner's count after this one */
+            hints_used: number;
+        };
+        FileResult: {
+            name: string;
+            /** @description The API server accepted it (a server dry run) */
+            ok: boolean;
+            /** @description kubectl's words */
+            output: string;
+        };
+        TestResult: {
+            name: string;
+            /** @enum {string} */
+            status: "passed" | "failed" | "not_run";
+            /** @description The failed test's (what it measured; never how) */
+            expectations?: components["schemas"]["Expectation"][];
+        };
         CodeRequest: {
             language: components["schemas"]["CodeLanguage"];
             /** @description The learner's solution file (solution.py */
@@ -1027,7 +1086,7 @@ export interface components {
          * @description error is OpsForge failing to judge (not recorded, not the learner's fault)
          * @enum {string}
          */
-        Verdict: "accepted" | "wrong_answer" | "runtime_error" | "compile_error" | "time_limit_exceeded" | "memory_limit_exceeded" | "error";
+        Verdict: "accepted" | "wrong_answer" | "runtime_error" | "compile_error" | "time_limit_exceeded" | "memory_limit_exceeded" | "invalid_manifest" | "error";
         CaseResult: {
             /** @description The case's number */
             n: number;
@@ -1041,7 +1100,7 @@ export interface components {
             /** Format: double */
             ms?: number;
         };
-        /** @description What judging code did. cases are every example for a run; for a submission only the first failing case (the hidden cases' arguments are not shown) and passed counts the cases before it. output is what the program printed itself (compiler errors included). */
+        /** @description What judging did. Code: cases are every example for a run; for a submission only the first failing case (the hidden cases' arguments are not shown) and passed counts the cases before it; output is what the program printed itself (compiler errors included); language is set. Manifests: files for a run (each file's dry run), tests for a submission (passed counts the tests that passed), output kubectl's refusal or, when nothing became ready, the pods and the last events; cases is empty. */
         ChallengeOutcome: {
             verdict: components["schemas"]["Verdict"];
             passed: number;
@@ -1051,7 +1110,9 @@ export interface components {
             /** Format: double */
             seconds: number;
             error?: string;
-            language: components["schemas"]["CodeLanguage"];
+            language?: components["schemas"]["CodeLanguage"];
+            files?: components["schemas"]["FileResult"][];
+            tests?: components["schemas"]["TestResult"][];
             /**
              * Format: int64
              * @description The recorded submission (submit only)
@@ -1062,8 +1123,17 @@ export interface components {
         Submission: {
             /** Format: int64 */
             id: number;
-            language: components["schemas"]["CodeLanguage"];
-            code: string;
+            /**
+             * @description yaml for manifests
+             * @enum {string}
+             */
+            language: "python" | "javascript" | "go" | "yaml";
+            /** @description A code submission's file */
+            code?: string;
+            /** @description A manifest submission's files */
+            files?: {
+                [key: string]: string;
+            };
             verdict: components["schemas"]["Verdict"];
             passed: number;
             total: number;
@@ -1911,6 +1981,41 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    openChallengeHint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course: string;
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The hint. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeHint"];
+                };
+            };
+            401: components["responses"]["NoSession"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The item is not a challenge (/problems/not-a-code-challenge) or every hint is open (/problems/no-more-hints). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     runCode: {
         parameters: {
             query?: never;
@@ -1923,7 +2028,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CodeRequest"];
+                "application/json": components["schemas"]["ChallengeRequest"];
             };
         };
         responses: {
@@ -1939,7 +2044,7 @@ export interface operations {
             401: components["responses"]["NoSession"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The item is not a coding challenge (/problems/not-a-code-challenge), the lab is busy (/problems/lab-busy), down (/problems/lab-down) or lacks the language's runtime (/problems/lab-unavailable). */
+            /** @description The item is not a challenge (/problems/not-a-code-challenge), the lab is busy (/problems/lab-busy), down (/problems/lab-down) or lacks what the challenge needs (/problems/lab-unavailable). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1948,7 +2053,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description A language the challenge does not offer (/problems/bad-language) or code over 64 KiB (/problems/code-too-large). */
+            /** @description A language the challenge does not offer (/problems/bad-language), code over 64 KiB (/problems/code-too-large), code for a manifest challenge or files for a coding one (/problems/wrong-request), or files the grader refuses (/problems/invalid-manifest: detail says why). */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2014,7 +2119,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CodeRequest"];
+                "application/json": components["schemas"]["ChallengeRequest"];
             };
         };
         responses: {
@@ -2030,7 +2135,7 @@ export interface operations {
             401: components["responses"]["NoSession"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The item is not a coding challenge (/problems/not-a-code-challenge), the lab is busy (/problems/lab-busy), down (/problems/lab-down) or lacks the language's runtime (/problems/lab-unavailable). */
+            /** @description The item is not a challenge (/problems/not-a-code-challenge), the lab is busy (/problems/lab-busy), down (/problems/lab-down) or lacks what the challenge needs (/problems/lab-unavailable). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2039,7 +2144,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description A language the challenge does not offer (/problems/bad-language) or code over 64 KiB (/problems/code-too-large). */
+            /** @description A language the challenge does not offer (/problems/bad-language), code over 64 KiB (/problems/code-too-large), code for a manifest challenge or files for a coding one (/problems/wrong-request), or files the grader refuses (/problems/invalid-manifest: detail says why). */
             422: {
                 headers: {
                     [name: string]: unknown;
