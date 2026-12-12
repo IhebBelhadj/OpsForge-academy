@@ -28,10 +28,16 @@ sections:
       - lecture: desired-state
       - quiz: architecture-check
       - lab: meet-your-cluster
-  - title: Labels and the shape of the cluster
+  - title: Talking to the API with kubectl
     items:
+      - lecture: objects-spec-and-status
+      - lecture: imperative-and-declarative
       - lecture: labels-and-selectors
+      - lecture: output-formats
+      - quiz: kubectl-check
+      - lab: first-objects
       - lab: nodes-and-regions
+      - challenge: first-pod
   - title: Deployments
     items:
       - lecture: deployments-and-replicasets

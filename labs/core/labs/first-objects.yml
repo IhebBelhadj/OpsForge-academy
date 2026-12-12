@@ -1,0 +1,136 @@
+title: First objects
+summary: Create a pod with a command, then with a manifest, and select and delete pods by label.
+minutes: 20
+xp: 150
+layout: stretched
+needs: [k3s]
+namespace: auto
+files: [hello.yaml]
+concepts: [kubectl run, kubectl apply, labels, selectors]
+briefing: |
+  You make your first objects two ways: imperatively, with one command, and declaratively, with a manifest you
+  apply. Then you use labels to find pods and to clean up after an old release.
+
+  Your terminal's `opsforge kubectl` already works in this lab's namespace, `${ns}`, so you can leave out `-n`.
+  The lab has started two pods from an "old" release there for you to clean up at the end.
+setup:
+  - run:
+      cmd: >-
+        for i in 1 2; do opsforge kubectl -n ${ns} run old-$i --image=busybox:1.37.0 --labels=app=hello,tier=old
+        -- sleep 3600 >/dev/null; done
+teardown: []
+steps:
+  - id: run
+    title: Run a pod with one command
+    body: |
+      ```
+      opsforge kubectl run hello-cli --image=traefik/whoami:v1.11.0
+      opsforge kubectl get pods
+      ```
+
+      Wait until `hello-cli` is `Running`. Then look at the object kubectl built for you, all of it:
+
+      ```
+      opsforge kubectl get pod hello-cli -o yaml
+      ```
+
+      Find `spec` (what was asked) and `status` (what is true now: `phase`, `podIP`, the node in `hostIP`).
+    check:
+      probe:
+        steps:
+          - wait_until:
+              cmd: "[ \"$(opsforge kubectl -n ${ns} get pod hello-cli -o jsonpath='{.status.phase}')\" = Running ]"
+              timeout: 120s
+            name: running
+        expect:
+          running.ok: "== 1"
+    solution:
+      - run: { cmd: "opsforge kubectl run hello-cli --image=traefik/whoami:v1.11.0" }
+      - run: { cmd: "opsforge kubectl get pods" }
+      - wait_until:
+          cmd: "[ \"$(opsforge kubectl -n ${ns} get pod hello-cli -o jsonpath='{.status.phase}')\" = Running ]"
+          timeout: 120s
+  - id: manifest
+    title: Apply a manifest with labels
+    open: hello.yaml
+    body: |
+      `hello.yaml` describes a pod `hello`, without labels yet. Give it two, under `metadata`:
+
+      ```yaml
+      metadata:
+        name: hello
+        labels:
+          app: hello
+          tier: web
+      ```
+
+      Save, apply it, and check its labels:
+
+      ```
+      opsforge kubectl apply -f hello.yaml
+      opsforge kubectl get pods --show-labels
+      ```
+    hints:
+      - "`labels` sits next to `name`, indented the same, and holds one `key: value` per line."
+    check:
+      probe:
+        steps:
+          - wait_until:
+              cmd: >-
+                [ "$(opsforge kubectl -n ${ns} get pod hello
+                -o jsonpath='{.status.phase}/{.metadata.labels.app}/{.metadata.labels.tier}')" = Running/hello/web ]
+              timeout: 120s
+            name: hello
+        expect:
+          hello.ok: "== 1"
+    solution:
+      - run:
+          cmd: >-
+            sed -i 's|  # labels go here|  labels:\n    app: hello\n    tier: web|' hello.yaml && cat hello.yaml
+      - run: { cmd: "opsforge kubectl apply -f hello.yaml" }
+      - run: { cmd: "opsforge kubectl get pods --show-labels" }
+  - id: select
+    title: Select by label
+    body: |
+      A selector lists only the pods whose labels match:
+
+      ```
+      opsforge kubectl get pods -l tier=web
+      opsforge kubectl get pods -l app=hello
+      opsforge kubectl get pods -l 'app=hello,tier!=web'
+      opsforge kubectl get pods -L app,tier
+      ```
+
+      The second finds `hello` and the two old pods; the third only the old ones. `hello-cli` has neither label:
+      `kubectl run` labelled it `run=hello-cli`. Every pod also carries `topology.kubernetes.io/region` and
+      `zone`: when a pod is scheduled, Kubernetes copies them from its node, so you can select pods by region.
+    check: { confirm: Done }
+    solution:
+      - run: { cmd: "opsforge kubectl get pods -l tier=web" }
+      - run: { cmd: "opsforge kubectl get pods -l app=hello" }
+      - run: { cmd: "opsforge kubectl get pods -l 'app=hello,tier!=web'" }
+      - run: { cmd: "opsforge kubectl get pods -L app,tier" }
+  - id: clean
+    title: Delete by label
+    body: |
+      Remove the old release in one command, whatever its pods are called:
+
+      ```
+      opsforge kubectl delete pods -l tier=old
+      ```
+
+      Labels work the same way for every command that takes `-l`: `get`, `delete`, `logs`, `label`.
+    check:
+      probe:
+        steps:
+          - wait_until:
+              cmd: "[ -z \"$(opsforge kubectl -n ${ns} get pods -l tier=old -o name)\" ]"
+              timeout: 60s
+            name: gone
+          - run: { cmd: "opsforge kubectl -n ${ns} get pod hello -o name" }
+            name: kept
+        expect:
+          gone.ok: "== 1"
+          kept.exit: "== 0"
+    solution:
+      - run: { cmd: "opsforge kubectl delete pods -l tier=old" }

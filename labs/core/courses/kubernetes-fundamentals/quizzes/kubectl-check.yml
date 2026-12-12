@@ -1,0 +1,96 @@
+title: kubectl check
+minutes: 8
+questions:
+  - id: status-writer
+    prompt: Who writes an object's `status`?
+    choices:
+      - You, in the manifest
+      - The cluster (its controllers and the kubelet)
+      - kubectl, when it applies the manifest
+    answer: 1
+    explain: >-
+      You write `spec`, what you want; the cluster writes `status`, what is true now, and works to make them match.
+    see: objects-spec-and-status
+  - id: group
+    prompt: A Deployment's `apiVersion` is `apps/v1`. What is `apps`?
+    choices: [The API group, The namespace, The controller's name, The cluster's version]
+    answer: 0
+    explain: "`apiVersion` is group/version. Core kinds such as Pod have no group: just `v1`."
+    see: objects-spec-and-status
+  - id: explain
+    prompt: >-
+      You want to know which fields a container's `ports` entry takes, for the version your cluster runs. What do you
+      run?
+    choices:
+      - "`kubectl describe pod`"
+      - "`kubectl explain pod.spec.containers.ports`"
+      - "`kubectl get pod -o yaml`"
+      - "`kubectl api-resources`"
+    answer: 1
+    explain: "`explain` reads the schema from the API server itself, field by field."
+    see: objects-spec-and-status
+  - id: apply-twice
+    prompt: You run `kubectl apply -f web.yaml` twice without changing the file. What does the second run do?
+    choices:
+      - Fails, because the object already exists
+      - Creates a second copy of the object
+      - Nothing changes
+      - Deletes and recreates the object
+    answer: 2
+    explain: "`apply` makes the object match the file. It already does, so there is nothing to change."
+    see: imperative-and-declarative
+  - id: dry-run
+    prompt: What does `kubectl run hello --image=nginx --dry-run=client -o yaml` do?
+    choices:
+      - Starts the pod and prints it
+      - Prints the pod it would create, without creating it
+      - Asks the server to validate the pod
+      - Writes hello.yaml
+    answer: 1
+    explain: >-
+      `--dry-run=client` builds the object locally and sends nothing; `-o yaml` prints it, ready to save as a
+      manifest.
+    see: imperative-and-declarative
+  - id: why-git
+    prompt: Why do teams keep manifests in git rather than run imperative commands?
+    choices:
+      - kubectl cannot run imperative commands in production
+      - Every change is reviewed, recorded and can be reverted, and the files rebuild the same cluster
+      - Manifests make pods start faster
+    answer: 1
+    explain: The cluster then has a written, reviewable source of truth, instead of a history of commands nobody kept.
+    see: imperative-and-declarative
+  - id: selector
+    prompt: Which pods does `kubectl get pods -l app=web,tier!=old` list?
+    choices:
+      - Pods labelled app=web, or not labelled tier=old
+      - Pods labelled app=web whose tier label is not old
+      - Pods with either label
+    answer: 1
+    explain: Comma-separated requirements must all hold, and `!=` also matches pods without the label at all.
+    see: labels-and-selectors
+  - id: label-vs-annotation
+    prompt: >-
+      You want to record which git commit built a Deployment, without anything selecting on it. Label or annotation?
+    choices: [A label, An annotation]
+    answer: 1
+    explain: >-
+      Labels are for selecting and grouping; annotations hold information for people and tools, and nothing selects
+      on them.
+    see: labels-and-selectors
+  - id: wide
+    prompt: Which flag adds a pod's IP and its node to `kubectl get pods`?
+    choices: ["`-o wide`", "`-o name`", "`--show-labels`", "`-A`"]
+    answer: 0
+    explain: "`-o wide` adds the columns that do not fit the default table, such as IP and NODE."
+    see: output-formats
+  - id: jsonpath
+    prompt: What does `kubectl get pod hello -o jsonpath='{.spec.nodeName}'` print?
+    choices:
+      - The whole pod as JSON
+      - The name of the node the pod is on
+      - The pod's name
+      - A table with a NODE column
+    answer: 1
+    explain: JSONPath prints only the fields it names, here the node the scheduler chose.
+    see: output-formats

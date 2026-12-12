@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hello
+  # labels go here
+spec:
+  containers:
+    - name: web
+      image: traefik/whoami:v1.11.0
+      ports:
+        - containerPort: 80

@@ -1,0 +1,61 @@
+title: First pod
+difficulty: easy
+minutes: 10
+xp: 50
+needs: [k3s]
+statement: |
+  Write a Pod manifest in `pod.yaml`:
+
+  - named `hello`, labelled `app: hello` and `tier: web`;
+  - one container `web` running `traefik/whoami:v1.11.0`, with its port 80 named `http`;
+  - the container **requests** `50m` of CPU and `32Mi` of memory.
+
+  **Run** asks the API server to check your file without creating anything; **Submit** applies it in a namespace of
+  its own and tests the pod.
+
+  ```
+  $ kubectl get pod hello --show-labels
+  NAME    READY   STATUS    RESTARTS   AGE   LABELS
+  hello   1/1     Running   0          10s   app=hello,tier=web
+  ```
+files: [pod.yaml]
+time_limit: 90s
+tests:
+  - name: the pod is running
+    probe:
+      steps:
+        - run:
+            cmd: "[ \"$(opsforge kubectl -n ${ns} get pod hello -o jsonpath='{.status.phase}')\" = Running ]"
+          name: running
+      expect: { running.exit: "== 0" }
+  - name: it has both labels
+    probe:
+      steps:
+        - run:
+            cmd: >-
+              [ "$(opsforge kubectl -n ${ns} get pod hello
+              -o jsonpath='{.metadata.labels.app}/{.metadata.labels.tier}')" = hello/web ]
+          name: labels
+      expect: { labels.exit: "== 0" }
+  - name: port 80 is named http
+    probe:
+      steps:
+        - run:
+            cmd: >-
+              [ "$(opsforge kubectl -n ${ns} get pod hello
+              -o jsonpath='{.spec.containers[0].ports[?(@.name=="http")].containerPort}')" = 80 ]
+          name: port
+      expect: { port.exit: "== 0" }
+  - name: it requests 50m CPU and 32Mi memory
+    probe:
+      steps:
+        - run:
+            cmd: >-
+              r() { opsforge kubectl -n ${ns} get pod hello
+              -o jsonpath="{.spec.containers[0].resources.requests.$1}"; };
+              [ "$(r cpu)" = 50m ] && [ "$(r memory)" = 32Mi ]
+          name: requests
+      expect: { requests.exit: "== 0" }
+hints:
+  - "Labels go under `metadata.labels`; a port's name goes next to `containerPort` in the container's `ports` list."
+  - "Requests go under the container: `resources: { requests: { cpu: 50m, memory: 32Mi } }`."
