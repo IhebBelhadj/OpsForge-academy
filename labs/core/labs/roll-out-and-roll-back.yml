@@ -1,0 +1,153 @@
+title: Roll out and roll back
+summary: Update a Deployment twice, watch a bad version stall, and undo it.
+minutes: 20
+xp: 150
+layout: stretched
+needs: [k3s]
+namespace: auto
+concepts: [rolling update, ReplicaSet, rollout history, rollout undo]
+briefing: |
+  You run three versions of a small web server through one Deployment, `web`: a good update, then a bad one whose
+  image does not exist. You see how a rolling update protects the running version from the bad one, and you roll
+  back.
+
+  Your terminal's `opsforge kubectl` works in `${ns}` already.
+steps:
+  - id: v1
+    title: Deploy version 1
+    body: |
+      ```
+      opsforge kubectl create deployment web --image=traefik/whoami:v1.10.0 --replicas=3
+      opsforge kubectl rollout status deployment/web
+      opsforge kubectl get deployment,replicaset,pods -l app=web
+      ```
+
+      One Deployment, one ReplicaSet (its name is the Deployment's plus a hash of the pod template), three pods
+      (named after the ReplicaSet).
+    check:
+      probe:
+        steps:
+          - wait_until:
+              cmd: >-
+                [ "$(opsforge kubectl -n ${ns} get deploy web
+                -o jsonpath='{.spec.template.spec.containers[0].image}/{.status.readyReplicas}')"
+                = traefik/whoami:v1.10.0/3 ]
+              timeout: 120s
+            name: ready
+        expect:
+          ready.ok: "== 1"
+    solution:
+      - run: { cmd: "opsforge kubectl create deployment web --image=traefik/whoami:v1.10.0 --replicas=3" }
+      - run: { cmd: "opsforge kubectl rollout status deployment/web --timeout=120s" }
+      - run: { cmd: "opsforge kubectl get deployment,replicaset,pods -l app=web" }
+  - id: v2
+    title: Update to version 2
+    body: |
+      Change the image of the container (`create deployment` named it `whoami`, after the image) and follow the
+      rollout:
+
+      ```
+      opsforge kubectl set image deployment/web whoami=traefik/whoami:v1.11.0
+      opsforge kubectl rollout status deployment/web
+      opsforge kubectl get replicasets -l app=web
+      ```
+
+      There are two ReplicaSets now: the new one with 3 pods, the old one kept at 0, ready for a rollback.
+    check:
+      probe:
+        steps:
+          - wait_until:
+              cmd: >-
+                opsforge kubectl -n ${ns} rollout status deploy/web --timeout=2s >/dev/null &&
+                [ "$(opsforge kubectl -n ${ns} get deploy web -o jsonpath='{.spec.template.spec.containers[0].image}')"
+                = traefik/whoami:v1.11.0 ] &&
+                [ "$(opsforge kubectl -n ${ns} get deploy web
+                -o jsonpath='{.status.updatedReplicas}/{.status.readyReplicas}')" = 3/3 ]
+              timeout: 120s
+            name: rolled
+        expect:
+          rolled.ok: "== 1"
+    solution:
+      - run: { cmd: "opsforge kubectl set image deployment/web whoami=traefik/whoami:v1.11.0" }
+      - run: { cmd: "opsforge kubectl rollout status deployment/web --timeout=120s" }
+      - run: { cmd: "opsforge kubectl get replicasets -l app=web" }
+  - id: v3
+    title: Roll out a broken version
+    body: |
+      Version 3 has a typo in its tag: that image does not exist.
+
+      ```
+      opsforge kubectl set image deployment/web whoami=traefik/whoami:v1.11.99
+      opsforge kubectl rollout status deployment/web --timeout=30s
+      opsforge kubectl get pods -l app=web
+      ```
+
+      `rollout status` gives up waiting: the rollout is stuck. One new pod cannot pull its image, and the
+      Deployment will not take down more old pods until new ones are ready, so the three version 2 pods keep
+      serving. Nothing is down; nothing is moving either.
+    check:
+      probe:
+        steps:
+          - run:
+              cmd: >-
+                [ "$(opsforge kubectl -n ${ns} get deploy web -o jsonpath='{.spec.template.spec.containers[0].image}')"
+                = traefik/whoami:v1.11.99 ]
+            name: v3
+          - wait_until:
+              cmd: >-
+                opsforge kubectl -n ${ns} get pods -l app=web
+                -o jsonpath='{.items[*].status.containerStatuses[*].state.waiting.reason}'
+                | grep -Eq 'ErrImagePull|ImagePullBackOff'
+              timeout: 90s
+            name: stuck
+          - run: { cmd: "opsforge kubectl -n ${ns} get deploy web -o jsonpath='{.status.readyReplicas}'" }
+            name: serving
+        expect:
+          v3.exit: "== 0"
+          stuck.ok: "== 1"
+          serving.value: ">= 3"
+    solution:
+      - run: { cmd: "opsforge kubectl set image deployment/web whoami=traefik/whoami:v1.11.99" }
+      - run: { cmd: "opsforge kubectl rollout status deployment/web --timeout=30s || true" }
+      - run: { cmd: "opsforge kubectl get pods -l app=web" }
+  - id: undo
+    title: Roll back
+    body: |
+      ```
+      opsforge kubectl rollout history deployment/web
+      opsforge kubectl rollout undo deployment/web
+      opsforge kubectl rollout status deployment/web
+      ```
+
+      `undo` goes back to the previous revision, version 2: its ReplicaSet is scaled up again (its pods were never
+      gone), and the broken one is scaled to zero. Check the image of every pod:
+
+      ```
+      opsforge kubectl get pods -l app=web -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image
+      ```
+
+      The broken pod may still be listed for a few seconds while it terminates. `rollout history` now shows a
+      revision 4: the undo, a copy of revision 2's template.
+    check:
+      probe:
+        steps:
+          - wait_until:
+              cmd: >-
+                opsforge kubectl -n ${ns} rollout status deploy/web --timeout=2s >/dev/null &&
+                [ "$(opsforge kubectl -n ${ns} get deploy web
+                -o jsonpath='{.spec.template.spec.containers[0].image}/{.status.readyReplicas}')"
+                = traefik/whoami:v1.11.0/3 ] &&
+                ! opsforge kubectl -n ${ns} get pods -l app=web -o jsonpath='{.items[*].spec.containers[0].image}'
+                | grep -q v1.11.99
+              timeout: 120s
+            name: back
+        expect:
+          back.ok: "== 1"
+    solution:
+      - run: { cmd: "opsforge kubectl rollout history deployment/web" }
+      - run: { cmd: "opsforge kubectl rollout undo deployment/web" }
+      - run: { cmd: "opsforge kubectl rollout status deployment/web --timeout=120s" }
+      - run:
+          cmd: >-
+            opsforge kubectl get pods -l app=web
+            -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image

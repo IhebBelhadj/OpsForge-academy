@@ -1,0 +1,51 @@
+title: Zero-downtime rollout
+difficulty: medium
+minutes: 25
+xp: 150
+needs: [k3s]
+statement: |
+  `deployment.yaml` runs 3 replicas of a web server, `web`. Its rollouts drop requests: pods are taken down before
+  their replacements can serve. Change the Deployment so that:
+
+  - it keeps **3 replicas**;
+  - during a rollout, the number of **ready** pods **never drops below 3**;
+  - a pod counts as ready only once it answers HTTP: give the container a **readiness probe** on `/health`, port 80
+    (the server answers 200 there).
+
+  The grader applies your Deployment, waits for 3 ready pods, then starts a rollout itself and watches the ready
+  count until it finishes.
+files: [deployment.yaml]
+time_limit: 120s
+tests:
+  - name: 3 replicas are ready
+    probe:
+      steps:
+        - run: { cmd: "opsforge kubectl -n ${ns} get deploy web -o jsonpath='{.status.readyReplicas}'" }
+          name: ready
+      expect: { ready.value: "== 3" }
+  - name: the container has a readiness probe
+    probe:
+      steps:
+        - run:
+            cmd: >-
+              opsforge kubectl -n ${ns} get deploy web
+              -o jsonpath='{.spec.template.spec.containers[0].readinessProbe}' | grep -q .
+          name: readiness
+      expect: { readiness.exit: "== 0" }
+  - name: never fewer than 3 ready pods during a rollout
+    action:
+      - run: { cmd: "opsforge kubectl -n ${ns} set env deploy/web ROLL=1" }
+    probe:
+      steps:
+        - run:
+            cmd: >-
+              k() { opsforge kubectl -n ${ns} "$@"; }; min=99; end=$((SECONDS+120));
+              while [ $SECONDS -lt $end ]; do
+              r=$(k get deploy web -o jsonpath='{.status.readyReplicas}'); r=${r:-0};
+              [ "$r" -lt "$min" ] && min=$r;
+              k rollout status deploy/web --timeout=1s >/dev/null 2>&1 && break; sleep 0.1; done; echo "$min"
+          name: fewest
+      expect: { fewest.value: ">= 3" }
+hints:
+  - "`spec.strategy.rollingUpdate` has two knobs: how many extra pods may run, and how many may be missing."
+  - "With `maxUnavailable: 0`, a rollout needs room for extra pods: `maxSurge: 1`."

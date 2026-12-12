@@ -48,11 +48,15 @@ sections:
       - lab: debug-a-crashing-pod
       - lab: init-containers
       - challenge: sidecar-logger
-  - title: Deployments
+  - title: Deployments and ReplicaSets
     items:
       - lecture: deployments-and-replicasets
-      - lab: scale-across-regions
+      - lecture: rolling-updates
+      - lecture: recreate-or-rolling
       - quiz: deployments-check
+      - lab: roll-out-and-roll-back
+      - lab: scale-across-regions
+      - challenge: zero-downtime-rollout
   - title: When a region fails
     items:
       - lecture: node-heartbeats-and-eviction
