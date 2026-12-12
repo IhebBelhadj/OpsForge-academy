@@ -27,10 +27,7 @@ func twoSum() challenge.Def {
 
 func line(s string) string { return "\n" + challenge.Mark + s + "\n" }
 
-func TestDecodeRefusesAManifestChallenge(t *testing.T) {
-	if _, err := challenge.Decode([]byte(`{"files":["web.yaml"]}`)); !errors.Is(err, challenge.ErrNotACodeChallenge) {
-		t.Fatal(err)
-	}
+func TestDecodeACodeChallenge(t *testing.T) {
 	d, err := challenge.Decode([]byte(`{"kind":"code","function":"f","languages":["go"]}`))
 	if err != nil || d.Function != "f" {
 		t.Fatalf("%+v %v", d, err)

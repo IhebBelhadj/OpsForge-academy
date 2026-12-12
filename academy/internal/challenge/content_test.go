@@ -36,7 +36,10 @@ func TestThePacksCodingChallenges(t *testing.T) {
 			_ = json.Unmarshal(raw, &starter)
 			d, err := challenge.Decode(raw)
 			if err != nil {
-				continue // a manifest challenge
+				t.Fatal(err)
+			}
+			if d.IsManifest() {
+				continue // judged on the cluster (TestThePacksManifestChallenges)
 			}
 			n++
 			for _, lang := range d.Languages {
