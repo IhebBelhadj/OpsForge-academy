@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"time"
 
 	"github.com/IhebBelhadj/opsforge-academy/academy/internal/challenge"
 )
@@ -25,9 +26,28 @@ func (r *Repo) Create(ctx context.Context, s challenge.Submission) (int64, error
 	if err != nil {
 		return 0, err
 	}
+	var files []byte // NULL for a code submission
+	if s.Files != nil {
+		if files, err = json.Marshal(s.Files); err != nil {
+			return 0, err
+		}
+	}
 	return r.q.InsertSubmission(ctx, InsertSubmissionParams{UserID: s.UserID, CourseID: s.Course, ItemID: s.Item,
 		ContentHash: s.Hash, Language: s.Language, Code: s.Code, Verdict: s.Verdict, Passed: int64(s.Passed),
-		Total: int64(s.Total), Seconds: s.Seconds, Xp: int64(s.XP), Result: result, SubmittedAt: s.SubmittedAt})
+		Total: int64(s.Total), Seconds: s.Seconds, Xp: int64(s.XP), Result: result, SubmittedAt: s.SubmittedAt,
+		Files: files})
+}
+
+// OpenHint records that user opened hint n of an item (once).
+func (r *Repo) OpenHint(ctx context.Context, user int64, course, item string, n int, at time.Time) error {
+	return r.q.OpenHint(ctx, OpenHintParams{UserID: user, CourseID: course, ItemID: item, N: int32(n), //nolint:gosec // a hint's index
+		OpenedAt: at})
+}
+
+// Hints is how many hints of an item user opened.
+func (r *Repo) Hints(ctx context.Context, user int64, course, item string) (int, error) {
+	n, err := r.q.OpenedHints(ctx, OpenedHintsParams{UserID: user, CourseID: course, ItemID: item})
+	return int(n), err
 }
 
 // Submissions are user's submissions to an item, newest first.
@@ -57,6 +77,11 @@ func submissions(rows []ChallengeSubmission) ([]challenge.Submission, error) {
 			SubmittedAt: row.SubmittedAt}
 		if err := json.Unmarshal(row.Result, &out[i].Result); err != nil {
 			return nil, err
+		}
+		if row.Files != nil {
+			if err := json.Unmarshal(row.Files, &out[i].Files); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return out, nil

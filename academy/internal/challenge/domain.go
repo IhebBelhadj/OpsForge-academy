@@ -397,6 +397,9 @@ func sorted(l []any) []any {
 	return out
 }
 
+// LanguageYAML is a manifest submission's language.
+const LanguageYAML = "yaml"
+
 // Submission is one submitted solution and its verdict. XP is what it earned: the challenge's XP on the first
 // accepted submission, 0 otherwise.
 type Submission struct {
@@ -405,8 +408,9 @@ type Submission struct {
 	Course      string
 	Item        string
 	Hash        string
-	Language    string
-	Code        string
+	Language    string            // a code challenge's language, or LanguageYAML
+	Code        string            // a code submission's file
+	Files       map[string]string // a manifest submission's files (nil for code)
 	Verdict     string
 	Passed      int
 	Total       int
