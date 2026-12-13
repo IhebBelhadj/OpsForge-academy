@@ -6,6 +6,22 @@ OpsForge range it supports (its API contract: `academy/contract/PINNED`). Histor
 
 ## Unreleased
 
+- **Kubernetes Fundamentals complete (2026-12-13):** Course 1 of the Kubernetes track now follows its syllabus:
+  7 sections, 20 lectures, 6 quizzes (the final draws 25 of 40, pass 70 %), 9 labs (6 new: Meet your cluster,
+  First objects, Debug a crashing pod, Init containers, Roll out and roll back, Expose and discover) and 5 manifest
+  challenges (First pod, Sidecar logger, Zero-downtime rollout, Find me by name, The wrong selector). Lab steps
+  carry a hidden `solution` (OpsForge steps, faults refused, never shown) that `TestThePacksLabs` replays on the
+  live lab: each check must fail before its solution and pass after, and the output is logged to check the texts
+  (`internal/livelab` makes the live-lab test packages take turns). **Verified on the live lab**, each section
+  after its last change: labs (replay, the "before" probes waiting out their timeouts) Meet your cluster 4 s, First
+  objects 351 s, Debug a crashing pod 188 s, Init containers 128 s, Roll out and roll back 418 s, Expose and
+  discover 206 s; challenges accepted in 20-49 s (ready in 1-4 s), every starter refused (`wrong_answer`, or
+  `invalid_manifest` for The wrong selector); `verify` green after each section, 0 sandboxes left. The live runs
+  corrected eight claims in the texts (`logs --previous`, the real `describe` output, exit code 127, a Service
+  without endpoints refuses rather than times out, the pods' search domains, `kube-public`, the terminal's
+  namespace beating the kubeconfig context, a rolled-back pod lingering). The zero-downtime test was checked to
+  catch a dip (a readiness probe with `maxUnavailable: 1` gives 2 ready, the solution 3).
+
 - **Manifest challenges graded (2026-12-12):** Kubernetes challenges (the default kind) are judged on OpsForge,
   deterministically (no agent). A guard refuses what a learner may not submit before any sandbox exists
   (cluster-scoped kinds, `metadata.namespace`, non-ClusterIP Services, Ingress, cross-namespace bindings, files the

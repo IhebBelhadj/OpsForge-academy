@@ -5,10 +5,11 @@ position: 2
 layout: stretched
 needs: [k3s]
 outcomes:
-  - Read the cluster's state with kubectl
-  - Say what each part of the control plane and of a node does
-  - Select objects by label, and use the topology labels that place pods by region
-  - Run a Deployment, spread it over regions and scale it
+  - Read the cluster's state with kubectl, and say what each part of the control plane and of a node does
+  - Write and apply manifests, and select objects by label (the topology labels included)
+  - Run, update and roll back Deployments without downtime
+  - Expose workloads with Services and find them by DNS name
+  - Debug the common pod failures from status, logs and events
   - Follow a cluster through the loss of a region
 requirements:
   - Basic shell use (cd, ls, a text editor). No Kubernetes experience.
@@ -17,8 +18,9 @@ description: |
   **c**. You learn Kubernetes on it the way it is used in a real cloud, where a cluster spans failure domains and
   the scheduler has to know where every machine is.
 
-  This first version holds the course's opening lectures and the three cluster labs; the rest of the syllabus
-  (pods in depth, rollouts, Services and DNS, challenges in the editor) is added section by section.
+  It opens the Kubernetes track: configuration and storage (Course 2), networking and scheduling across regions
+  (Course 3, which carries on from the last section here) and production use (Course 4) build on it. Lectures and
+  quizzes go with labs on the live cluster and challenges judged from the editor; a final quiz closes it.
 badge: kubernetes-regions
 sections:
   - title: Kubernetes and your cluster

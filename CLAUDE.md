@@ -12,7 +12,8 @@ M1, split steps 1-6) and **split step 7 done**: every lab attempt runs in an Ops
 `Sandboxes` port; the six core labs passed live through them). **Released `v0.1.0`** (2026-10-26) on OpsForge
 `v1.0.0` (contract 1.0, pinned in `academy/contract/PINNED`). **Split step 8 done**: PostgreSQL in Docker (`make db`),
 the history re-imported, the six labs passed again on it. **Next:** M2 (the course player and parity: the screens on
-`web/src/mock/` get their backends).
+`web/src/mock/` get their backends). **Course 1, Kubernetes Fundamentals, complete** (2026-12-13, every lab and
+challenge passed on the live lab; Courses 2-4 build on it).
 
 ## Layout / index
 

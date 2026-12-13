@@ -20,7 +20,15 @@ Durations are reading/doing time estimates; they are reviewed after the live run
 
 *Run, expose and debug workloads on a cluster spread over three regions.* Needs: `k3s`, stretched layout.
 Outcomes: read the cluster with kubectl; write and apply manifests; run, update and roll back Deployments; expose
-them with Services; debug the common pod failures.
+them with Services; debug the common pod failures; follow a cluster through the loss of a region.
+
+**Built 2026-12-13** (`labs/core/courses/kubernetes-fundamentals/`), every lab and challenge passed on the live lab:
+each lab step carries a hidden `solution` that `TestThePacksLabs` replays (the check fails before it, passes
+after), each challenge's solution is accepted and its starter refused. Differences from the plan below: Meet your
+cluster's checks compare three answer files (`nodes.txt`, `coredns-node.txt`, `traefik-pods.txt`) with live kubectl;
+the labs run in their sandbox's namespace `sb-<id>`; Wrong selector's starter is refused by the API server (a
+Deployment whose selector misses its template) before its Service and target port are fixed; section 7 below holds
+Losing a site until Course 3 exists.
 
 ### 1. Kubernetes and your cluster
 - 📖 From containers to orchestration: what a container runtime does, what it leaves to you, what an orchestrator adds.
@@ -85,7 +93,11 @@ them with Services; debug the common pod failures.
 - 💻 **Wrong selector** (easy): fix three provided manifests whose labels and selectors do not match. Tests: Deployment ready, Service has endpoints.
 - ❓ Final quiz: Kubernetes Fundamentals (25 drawn from 40, pass 70 %)
 
-**Course 1 total:** 19 lectures, 6 quizzes, 8 labs (2 existing), 5 challenges.
+### 7. When a region fails (interim: moves to Course 3)
+- 📖 Heartbeats, taints and eviction.
+- ⌨ **Losing a site** (existing).
+
+**Course 1 total (built):** 20 lectures, 6 quizzes, 9 labs (3 existing), 5 challenges.
 
 ---
 
