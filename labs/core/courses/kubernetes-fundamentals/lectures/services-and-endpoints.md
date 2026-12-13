@@ -27,16 +27,22 @@ reachable from every pod in the cluster and from no one outside it.
 ## Endpoints
 
 A controller watches the Service's selector and keeps a list of the matching pods' addresses in
-**EndpointSlices**. Only **ready** pods are listed: a pod that is starting, or failing its readiness probe, gets no
-traffic.
+**EndpointSlices**. Every matching pod is listed with a `ready` condition, and traffic goes only to the ready ones:
+a pod that is starting, or failing its readiness probe, stays in the list (`ready: false`) but gets no traffic.
 
 ```bash
 opsforge kubectl get service web
 opsforge kubectl get endpointslices -l kubernetes.io/service-name=web
 ```
 
-An empty list is the most common Service bug: the selector does not match the pods' labels (a typo, a label that
-changed), or the pods are not ready. The Service exists and has its IP, but nothing answers behind it.
+An empty list (`<unset>`) is the most common Service bug: the selector does not match the pods' labels (a typo, a
+label that changed). The Service exists and has its IP, but nothing answers behind it. Pods that match but are
+not ready are listed, so check their `ready` condition too:
+
+```bash
+opsforge kubectl get endpointslices -l kubernetes.io/service-name=web \
+  -o jsonpath='{range .items[*].endpoints[*]}{.addresses[0]} {.conditions.ready}{"\n"}{end}'
+```
 
 ## How traffic gets there
 

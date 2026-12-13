@@ -8,7 +8,8 @@ statement: |
   Change the pod `logger` so that:
 
   - its container `app` (busybox) **appends** `tick` every second to `/var/log/app/app.log` instead;
-  - a second container `sidecar` (`busybox:1.37.0`) prints that file as it grows, with `tail -F`;
+  - a second regular container (in `containers`, not an init container) `sidecar` (`busybox:1.37.0`) prints that
+    file as it grows, with `tail -F`;
   - the two share the folder through an `emptyDir` volume.
 
   Then `kubectl logs logger -c sidecar` shows the app's ticks:

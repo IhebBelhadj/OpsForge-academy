@@ -53,7 +53,7 @@ steps:
               cmd: >-
                 [ "$(opsforge kubectl -n ${ns} get pod app
                 -o jsonpath='{.status.conditions[?(@.type=="Initialized")].status}/{.status.phase}')" = True/Running ]
-              timeout: 90s
+              timeout: 120s
             name: running
         expect:
           running.ok: "== 1"

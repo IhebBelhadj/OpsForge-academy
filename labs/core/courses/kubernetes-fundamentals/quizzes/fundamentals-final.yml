@@ -246,7 +246,9 @@ questions:
       - "Half the requests fail"
       - "The Deployment deletes itself"
     answer: 1
-    explain: "With the default settings, the new pods never become ready, so the old ones are not removed."
+    explain: >-
+               The new pods never become ready, so the rollout cannot finish: at most `maxUnavailable` (25 %) of the
+               old pods are removed, and the rest keep serving.
     see: rolling-updates
   - id: undo
     prompt: "Which command returns a Deployment to its previous template?"
@@ -377,8 +379,8 @@ questions:
       - "A ConfigMap"
     answer: 2
     explain: >-
-               Nodes, Namespaces, StorageClasses and PersistentVolumes belong to the whole cluster (`kubectl api-
-               resources --namespaced=false`).
+               Nodes, Namespaces, StorageClasses and PersistentVolumes belong to the whole cluster (`kubectl
+               api-resources --namespaced=false`).
     see: namespaces-and-contexts
   - id: all-ns
     prompt: "Which flag lists pods in every namespace?"

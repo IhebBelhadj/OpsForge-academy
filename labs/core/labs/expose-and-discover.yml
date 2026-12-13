@@ -51,7 +51,7 @@ steps:
       Start a client pod that stays up, then run commands in it:
 
       ```
-      opsforge kubectl run client --image=busybox:1.37.0 --restart=Never -- sleep 3600
+      opsforge kubectl run client --image=busybox:1.37.0 --restart=Never -- sleep infinity
       opsforge kubectl exec client -- cat /etc/resolv.conf
       opsforge kubectl exec client -- nslookup web.${ns}.svc.cluster.local
       opsforge kubectl exec client -- wget -qO- http://web
@@ -71,7 +71,7 @@ steps:
         expect:
           call.ok: "== 1"
     solution:
-      - run: { cmd: "opsforge kubectl run client --image=busybox:1.37.0 --restart=Never -- sleep 3600" }
+      - run: { cmd: "opsforge kubectl run client --image=busybox:1.37.0 --restart=Never -- sleep infinity" }
       - wait_until:
           cmd: "[ \"$(opsforge kubectl -n ${ns} get pod client -o jsonpath='{.status.phase}')\" = Running ]"
           timeout: 120s

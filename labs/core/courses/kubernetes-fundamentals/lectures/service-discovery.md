@@ -52,5 +52,5 @@ opsforge kubectl run client --rm -it --image=busybox:1.37.0 --restart=Never -- s
 `--rm -it` attaches your terminal and deletes the pod when you leave the shell.
 
 > [!NOTE]
-> CoreDNS caches answers, misses included, for 30 seconds here. A name looked up just before its Service was
-> created can keep failing for up to that long.
+> CoreDNS caches answers, misses included. A name looked up just before its Service was created can keep failing
+> for a few seconds (about 5 here).

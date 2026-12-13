@@ -34,7 +34,8 @@ steps:
       opsforge kubectl get pod hello-cli -o yaml
       ```
 
-      Find `spec` (what was asked) and `status` (what is true now: `phase`, `podIP`, the node in `hostIP`).
+      Find `spec` (what was asked) and `status` (what is true now: `phase`, `podIP`, the node's address in
+      `hostIP`; the node's name is `spec.nodeName`).
     check:
       probe:
         steps:

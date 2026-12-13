@@ -13,18 +13,21 @@ questions:
   - id: empty
     prompt: "A Service exists and has a ClusterIP, but its EndpointSlice lists no address. The likeliest cause?"
     choices:
-      - The selector matches no ready pod
+      - The selector matches no pod
       - CoreDNS is down
       - The Service needs type NodePort
       - kube-proxy is not installed
     answer: 0
-    explain: Endpoints are the ready pods the selector matches. No match (a label typo) or no ready pod gives none.
+    explain: >-
+      Every pod the selector matches is listed, ready or not; a selector that matches nothing (a label typo) leaves
+      the list empty.
     see: services-and-endpoints
   - id: not-ready
     prompt: One of three pods behind a Service is running but not ready. Does it get traffic?
-    choices: ["Yes, like the others", "No, it is left out of the endpoints until it is ready", "Only from its own node"]
+    choices: ["Yes, like the others", "No: it stays listed, marked not ready, and gets no traffic until it is ready",
+              "Only from its own node"]
     answer: 1
-    explain: Only ready pods are listed in the EndpointSlices, so only they receive traffic.
+    explain: The EndpointSlice lists it with `ready` false, and kube-proxy sends traffic only to ready endpoints.
     see: services-and-endpoints
   - id: target-port
     prompt: "A Service has `port: 80` and `targetPort: http`. What is `http`?"

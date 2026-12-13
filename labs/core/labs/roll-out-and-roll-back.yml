@@ -119,8 +119,9 @@ steps:
       opsforge kubectl rollout status deployment/web
       ```
 
-      `undo` goes back to the previous revision, version 2: its ReplicaSet is scaled up again (its pods were never
-      gone), and the broken one is scaled to zero. Check the image of every pod:
+      `undo` goes back to the previous revision, version 2. Its ReplicaSet still had its three pods (with 3 replicas
+      the default 25 % `maxUnavailable` lets none go while the new pod is not ready), so it only takes back the
+      template, as revision 4, and the broken ReplicaSet is scaled to zero. Check the image of every pod:
 
       ```
       opsforge kubectl get pods -l app=web -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image

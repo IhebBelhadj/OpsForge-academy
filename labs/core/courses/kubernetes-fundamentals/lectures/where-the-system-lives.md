@@ -13,7 +13,7 @@ opsforge kubectl get pods -n kube-system -o wide
 
 | Pod | What it does |
 |---|---|
-| `coredns-...` | the cluster's DNS: every `web.shop.svc.cluster.local` answer (one pod, on ${node:a}) |
+| `coredns-...` | the cluster's DNS: every `web.shop.svc.cluster.local` answer (one pod, wherever the scheduler put it) |
 | `traefik-...` | the ingress controller, one per node (a DaemonSet), on ports 80 and 443 of each node |
 | `local-path-provisioner-...` | makes volumes for PersistentVolumeClaims from a folder on a node |
 | `kube-state-metrics-...` | turns objects into metrics for the lab's monitoring (added by OpsForge, not K3s) |
