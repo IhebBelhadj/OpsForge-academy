@@ -47,6 +47,15 @@ func TestACodingChallengeIsShownWithItsExamplesOnly(t *testing.T) {
 	}
 }
 
+func TestTheSolutionIsOpenBeforeAnySubmission(t *testing.T) {
+	w := newCodeWorld(t)
+	b := signIn(t, apiServer(t, w.deps))
+	rec := get(t, b, sumItem+"/solution", solutionOp)
+	if rec.Code != 200 || decode[httpapi.Solution](t, rec.Body.Bytes()).Files["python"] == "" {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+}
+
 func TestRunSubmitAndTheSolution(t *testing.T) {
 	w := newCodeWorld(t)
 	b := signIn(t, apiServer(t, w.deps))
@@ -54,10 +63,6 @@ func TestRunSubmitAndTheSolution(t *testing.T) {
 	if run.Verdict != "accepted" || run.Total != 1 || len(run.Cases) != 1 || run.Submission != nil ||
 		run.Output != "print from the program" {
 		t.Fatalf("%+v %s", run, deref(run.Error))
-	}
-	rec := get(t, b, sumItem+"/solution", solutionOp)
-	if rec.Code != 409 || decode[httpapi.Problem](t, rec.Body.Bytes()).Type != "/problems/solution-locked" {
-		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	wrong := judged(t, w, b, "submissions", submissionsOp, `{"language":"python","code":"wrong"}`)
 	if wrong.Verdict != "wrong_answer" || wrong.Total != 2 || len(wrong.Cases) != 1 || wrong.Submission == nil {
@@ -67,7 +72,7 @@ func TestRunSubmitAndTheSolution(t *testing.T) {
 	if right.Verdict != "accepted" || right.Xp != 30 || len(right.Cases) != 0 {
 		t.Fatalf("%+v", right)
 	}
-	rec = get(t, b, sumItem+"/submissions", submissionsOp)
+	rec := get(t, b, sumItem+"/submissions", submissionsOp)
 	list := decode[httpapi.SubmissionList](t, rec.Body.Bytes())
 	if rec.Code != 200 || len(list.Submissions) != 2 || list.Submissions[0].Verdict != "accepted" ||
 		deref(list.Submissions[1].Code) != "wrong" || list.Submissions[1].Result.Cases[0].N != 1 {
@@ -143,8 +148,8 @@ func TestCodeRefusals(t *testing.T) {
 		if rec := get(t, b, "/api/v1/courses/k8s-intro/items/what-is-a-pod"+suffix, op); rec.Code != 409 {
 			t.Errorf("a lecture: %s: %d %s", op, rec.Code, rec.Body)
 		}
-		// a manifest challenge has submissions (none yet) and a solution (locked until one is accepted)
-		want := map[string]int{submissionsOp: 200, solutionOp: 409}[op]
+		// a manifest challenge has submissions (none yet) and a solution, open at any time
+		want := map[string]int{submissionsOp: 200, solutionOp: 200}[op]
 		if rec := get(t, b, "/api/v1/courses/k8s-intro/items/first-pod"+suffix, op); rec.Code != want {
 			t.Errorf("%s: %d %s", op, rec.Code, rec.Body)
 		}

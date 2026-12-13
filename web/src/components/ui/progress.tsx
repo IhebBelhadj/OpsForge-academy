@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 import { Progress as ProgressPrimitive } from "radix-ui";
 
-// A thin track filled in ember (the learner's own progress) unless told otherwise
+// A thin track filled in spark unless told otherwise
 function Progress({
   className,
   indicatorClassName,
@@ -19,7 +19,7 @@ function Progress({
       <ProgressPrimitive.Indicator
         data-slot="progress-indicator"
         className={cn(
-          "h-full w-full flex-1 bg-ember transition-transform motion-reduce:transition-none",
+          "h-full w-full flex-1 bg-spark transition-transform motion-reduce:transition-none",
           indicatorClassName,
         )}
         style={{ transform: `translateX(-${String(100 - (value ?? 0))}%)` }}

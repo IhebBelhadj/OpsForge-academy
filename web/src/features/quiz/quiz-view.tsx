@@ -64,12 +64,11 @@ export function QuizView({ item, number, next }: { item: Item; number: string; n
         <h1 id="item-title" className="mt-1 text-2xl font-semibold tracking-[-0.01em]">
           {item.title}
         </h1>
-        <dl className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <dl className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
           {[
             ["Questions", String(quiz.questions)],
             ["To pass", `${String(quiz.pass)} %`],
             ["Time", quiz.time_limit_s ? duration(Math.ceil(quiz.time_limit_s / 60)) : "No limit"],
-            ["XP", String(quiz.xp)],
           ].map(([term, value]) => (
             <div key={term} className="rounded-lg border border-rule p-3">
               <dt className="text-sm text-ink-soft">{term}</dt>
@@ -79,7 +78,7 @@ export function QuizView({ item, number, next }: { item: Item; number: string; n
         </dl>
         <p className="mt-6 text-ink-soft">
           One question at a time; skip any and come back before you submit. Questions and choices are shuffled on every
-          attempt, and the XP comes with the first pass.
+          attempt.
         </p>
         <div className="mt-4 rounded-md border border-dashed border-control p-4">
           <p className="font-semibold">Your attempts</p>
@@ -136,7 +135,6 @@ export function QuizView({ item, number, next }: { item: Item; number: string; n
     <Results
       title={item.title}
       course={item.course}
-      xp={quiz.xp}
       attempt={attempt}
       result={attempt.result}
       retaking={start.isPending}
@@ -276,7 +274,7 @@ function Taking({
                   className={cn(
                     "grid size-9 place-items-center rounded-lg border border-rule text-sm font-semibold",
                     done ? "bg-ink text-surface" : "bg-surface",
-                    i === at && "ring-3 ring-amber ring-offset-2 ring-offset-paper",
+                    i === at && "ring-2 ring-spark ring-offset-2 ring-offset-paper",
                   )}
                 >
                   {i + 1}
@@ -388,7 +386,6 @@ function Countdown({ deadline, onEnd }: { deadline: number; onEnd: () => void })
 function Results({
   title,
   course,
-  xp,
   attempt,
   result,
   retaking,
@@ -397,7 +394,6 @@ function Results({
 }: {
   title: string;
   course: string;
-  xp: number;
   attempt: QuizAttempt;
   result: NonNullable<QuizAttempt["result"]>;
   retaking: boolean;
@@ -424,11 +420,7 @@ function Results({
         />
         <p className="mt-2 text-sm text-ink-soft">
           {`${String(result.score)} %, ${String(attempt.pass)} % to pass. `}
-          {!passed
-            ? "Read the explanations, then try again."
-            : result.xp
-              ? `+${String(result.xp)} XP, your first pass.`
-              : `Passed again; the ${String(xp)} XP came with your first pass.`}
+          {!passed ? "Read the explanations, then try again." : result.xp ? "Passed." : "Passed again."}
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <Button variant="outline" className="bg-surface" disabled={retaking} onClick={onRetake}>

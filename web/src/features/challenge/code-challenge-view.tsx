@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Loader2, Lock, Play, RotateCcw, Send, X } from "lucide-react";
+import { Check, Loader2, Play, RotateCcw, Send, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import {
@@ -101,8 +101,7 @@ export function CodeChallengeView({
   const [problem, setProblem] = useState<string>();
 
   const submissions = useQuery(queries.submissions(item.course, item.id));
-  const accepted = (submissions.data ?? []).some((s) => s.verdict === "accepted");
-  const solution = useQuery({ ...queries.solution(item.course, item.id), enabled: accepted });
+  const solution = useQuery(queries.solution(item.course, item.id));
 
   const judge = useMutation({
     mutationFn: async (kind: "run" | "submit") => {
@@ -141,7 +140,7 @@ export function CodeChallengeView({
           Description
         </TabsTrigger>
         <TabsTrigger value="solution" className="flex-none">
-          {accepted ? null : <Lock aria-hidden />} Solution
+          Solution
         </TabsTrigger>
         <TabsTrigger value="submissions" className="flex-none">
           Submissions ({submissions.data?.length ?? 0})
@@ -156,7 +155,6 @@ export function CodeChallengeView({
         </h1>
         <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <DifficultyLabel level={challenge.difficulty} />
-          <span className="text-ink-soft">{challenge.xp} XP</span>
           <span className="text-ink-soft">
             {code.cases} test cases, {challenge.time_limit_s} s limit
           </span>
@@ -168,7 +166,7 @@ export function CodeChallengeView({
         </p>
       </TabsContent>
       <TabsContent value="solution" className="min-h-0 overflow-auto p-5 sm:p-6">
-        {accepted && solution.data ? (
+        {solution.data ? (
           <div>
             <p className="font-semibold">Reference solution in {languages[lang].label}</p>
             <pre className="mt-3 overflow-x-auto rounded-md bg-term-bg p-4 font-mono text-xs leading-5 text-term-fg">
@@ -176,11 +174,7 @@ export function CodeChallengeView({
             </pre>
           </div>
         ) : (
-          <div className="grid place-items-center gap-3 rounded-md border border-dashed border-control p-8 text-center">
-            <Lock aria-hidden className="size-6 text-ink-soft" />
-            <p className="font-semibold">Opens once a submission is accepted</p>
-            <p className="max-w-[40ch] text-sm text-ink-soft">Then compare the reference solution with yours.</p>
-          </div>
+          <p className="text-ink-soft">{solution.isError ? "The solution could not be loaded." : "Loading…"}</p>
         )}
       </TabsContent>
       <TabsContent value="submissions" className="min-h-0 overflow-auto">
@@ -391,7 +385,6 @@ function Outcome({
             : `${String(outcome.passed)} / ${String(outcome.total)} ${kind === "run" ? "examples" : "test cases"} passed, ${outcome.seconds.toFixed(2)} s`}
         </span>
       </p>
-      {kind === "submit" && good && outcome.xp > 0 ? <p className="mt-1 text-sm">+{outcome.xp} XP</p> : null}
       <ol className="mt-3 space-y-2">
         {outcome.cases.map((c) => (
           <li key={c.n} className="flex gap-2 text-sm">

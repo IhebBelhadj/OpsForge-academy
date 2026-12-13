@@ -1,11 +1,15 @@
 import { cn } from "@/lib/utils";
 
-/** OpsForge's mark: an anvil, in ember. Decorative: the wordmark beside it is the name. */
+/** OpsForge's mark: a V of two lightning bolts, crimson (what breaks) and cyan (what works), in the logo's own
+ * colours in both themes. Traced from the portfolio's logo. Decorative: the wordmark beside it is the name. */
 export function Mark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden focusable="false" className={cn("size-6 fill-ember", className)}>
-      <path d="M1 5.5h15.5c2.6 0 4.7-.9 6.5-2.5v3.2c0 2.6-1.9 4.3-4.6 4.3h-1.9l-1 3.5H17V18H6.5v-4h1.6l-.8-3H5.2C2.9 11 1 9.4 1 7.2z" />
-      <rect x="4" y="19.5" width="15.5" height="2.5" rx="0.6" />
+    <svg viewBox="40 60 324 180" aria-hidden focusable="false" className={cn("h-6 w-auto", className)}>
+      <path fill="#e44e71" d="M44 64h26.5L96 108H75.5zM50 131h31l76 94z" />
+      <path fill="#4fc3e3" d="M360 64h-26.5L308 108h20.5zM354 131h-31l-76 94z" />
+      <path fill="#d5214b" d="M102 77h55.5L190 160h-16l28 54v21L127 146h10z" />
+      <path fill="#21aed5" d="M302 77h-55.5L214 160h16l-28 54v21l75-89h-10z" />
+      <path fill="#f6cfff" d="M202 214l-11 21h22z" />
     </svg>
   );
 }

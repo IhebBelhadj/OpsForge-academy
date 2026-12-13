@@ -136,9 +136,7 @@ function judge() {
     }),
     http.get("*/api/v1/courses/k8s-intro/items/first-pod/submissions", () => HttpResponse.json({ submissions })),
     http.get("*/api/v1/courses/k8s-intro/items/first-pod/solution", () =>
-      submissions.some((s) => s.verdict === "accepted")
-        ? HttpResponse.json({ files: { "pod.yaml": "apiVersion: v1\nkind: Pod # the reference\n" } })
-        : problem(409, "/problems/solution-locked", "no submission is accepted yet"),
+      HttpResponse.json({ files: { "pod.yaml": "apiVersion: v1\nkind: Pod # the reference\n" } }),
     ),
     http.post("*/api/v1/courses/k8s-intro/items/first-pod/hints", () => {
       if (opened >= hints.length) return problem(409, "/problems/no-more-hints", "every hint is open");
@@ -197,8 +195,8 @@ describe("a manifest challenge", () => {
 
     await type(user, "right");
     await user.click(screen.getByRole("button", { name: "Submit" }));
-    expect(await screen.findByText("+50 XP")).toBeInTheDocument();
-    expect(screen.getByText("Ready in 5.5 s")).toBeInTheDocument();
+    expect(await screen.findByText("Ready in 5.5 s")).toBeInTheDocument();
+    expect(screen.queryByText(/XP/)).toBeNull();
     expect(await screen.findByRole("tab", { name: "Submissions (2)" })).toBeInTheDocument();
     act(() => {
       screen.getByRole("tab", { name: "Submissions (2)" }).focus();
@@ -208,6 +206,16 @@ describe("a manifest challenge", () => {
     expect(within(table).getByText("Wrong answer")).toBeInTheDocument();
     act(() => {
       screen.getByRole("tab", { name: "Solution" }).focus();
+    });
+    expect(await screen.findByText(/kind: Pod # the reference/)).toBeInTheDocument();
+  });
+
+  it("shows the reference solution before any submission", async () => {
+    judge();
+    renderRoute("/learn/k8s-intro/first-pod");
+    const tab = await screen.findByRole("tab", { name: "Solution" });
+    act(() => {
+      tab.focus();
     });
     expect(await screen.findByText(/kind: Pod # the reference/)).toBeInTheDocument();
   });

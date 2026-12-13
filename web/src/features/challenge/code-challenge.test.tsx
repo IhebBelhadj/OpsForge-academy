@@ -109,12 +109,7 @@ function judge() {
     }),
     http.get("*/api/v1/courses/k8s-intro/items/first-pod/submissions", () => HttpResponse.json({ submissions })),
     http.get("*/api/v1/courses/k8s-intro/items/first-pod/solution", () =>
-      submissions.some((s) => s.verdict === "accepted")
-        ? HttpResponse.json({ files: { python: "def two_sum(nums, target):\n    return [0, 1]\n", go: "" } })
-        : HttpResponse.json(
-            { type: "/problems/solution-locked", title: "The solution is locked", status: 409 },
-            { status: 409, headers: { "Content-Type": "application/problem+json" } },
-          ),
+      HttpResponse.json({ files: { python: "def two_sum(nums, target):\n    return [0, 1]\n", go: "" } }),
     ),
   );
 }
@@ -153,8 +148,8 @@ describe("a coding challenge", () => {
     await user.clear(editor);
     await user.keyboard("right");
     await user.click(screen.getByRole("button", { name: "Submit" }));
-    expect(await screen.findByText("+50 XP")).toBeInTheDocument();
     expect(await screen.findByRole("tab", { name: "Submissions (2)" })).toBeInTheDocument();
+    expect(screen.queryByText(/XP/)).toBeNull();
     // Tabs inside resizable panels activate on focus (a click would grab the divider)
     act(() => {
       screen.getByRole("tab", { name: "Submissions (2)" }).focus();
@@ -162,6 +157,19 @@ describe("a coding challenge", () => {
     const table = screen.getByRole("table");
     expect(within(table).getAllByRole("row")).toHaveLength(3);
     expect(within(table).getByText("Wrong answer")).toBeInTheDocument();
+  });
+
+  it("shows the reference solution before any submission, with no lock", async () => {
+    judge();
+    renderRoute("/learn/k8s-intro/first-pod");
+    const tab = await screen.findByRole("tab", { name: "Solution" });
+    expect(tab.querySelector("svg")).toBeNull();
+    act(() => {
+      tab.focus();
+    });
+    expect(await screen.findByText("Reference solution in Python")).toBeInTheDocument();
+    expect(screen.getByText(/return \[0, 1\]/)).toBeInTheDocument();
+    expect(screen.queryByText(/Opens once/)).not.toBeInTheDocument();
   });
 
   it("keeps an unsent draft in the browser", async () => {

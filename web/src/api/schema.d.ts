@@ -355,8 +355,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * A coding challenge's reference solution
-         * @description Per language, once the learner has an accepted submission.
+         * A challenge's reference solution
+         * @description Open at any time (no accepted submission needed): per language for a coding challenge, per file for a manifest challenge.
          */
         get: operations["getSolution"];
         put?: never;
@@ -1148,7 +1148,7 @@ export interface components {
             submissions: components["schemas"]["Submission"][];
         };
         Solution: {
-            /** @description The reference solution per language */
+            /** @description The reference solution, per language (coding) or per file (manifest) */
             files: {
                 [key: string]: string;
             };
@@ -2176,7 +2176,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The solution in each language. */
+            /** @description The solution, per language or per file. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2187,7 +2187,7 @@ export interface operations {
             };
             401: components["responses"]["NoSession"];
             404: components["responses"]["NotFound"];
-            /** @description The item is not a coding challenge (/problems/not-a-code-challenge), or no submission is accepted yet (/problems/solution-locked). */
+            /** @description The item is not a challenge (/problems/not-a-code-challenge). */
             409: {
                 headers: {
                     [name: string]: unknown;

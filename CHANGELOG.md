@@ -41,6 +41,19 @@ OpsForge range it supports (its API contract: `academy/contract/PINNED`). Histor
   Submit 16-19 s (ready in 3-7 s), a refused one 7-12 s; both starters `invalid_manifest`; a privileged pod refused
   by Pod Security; 0 sandboxes left; `make check` green against the real API.
 
+- **The OpsForge look, just courses (2026-12-06, web only):** the OpsForge logo (a V of two lightning bolts, traced
+  to SVG from the portfolio) is the header mark and the favicon, and its two hues are the palette: spark cyan for
+  what works and what you can act on, crimson for what breaks; night navy, dark by default (light and system
+  remain), Chakra Petch headings. Course covers are posters of what each course is about (a cluster losing a region, a
+  link cut and routed around, brackets matched by a stack), the logo's rays for any other course. The site is its courses: home,
+  roadmap, practice and profile are gone (`/` goes to `/courses`), and no XP, streak, level, badge or progress is
+  shown; the API still records them (`/progress`, `/badges` unchanged). The lab map is React Flow (`@xyflow/react`
+  13, read-only, refits on resize, a link list for screen readers) and every future graph goes through the same
+  `components/flow`. Measured on the built bundle: up-front JS 140 KB gzip (was 142 KB; entry 128.7 KB, React Flow
+  in its own `lab-map` chunk, 87.2 KB, loaded with the lab map), entry CSS 32.6 KB gzip; 96 web tests, 20 e2e. Merged into master on 2026-12-13
+  with the manifest grading: a challenge's reference solution is open at any time for both kinds (a manifest
+  challenge's files, a coding challenge's per language), so `/problems/solution-locked` is gone.
+
 - **Coding challenges (2026-10-29):** LeetCode-style problems (`kind: code`): one function in Python, JavaScript or
   Go, judged on sample and hidden cases in a pod on the lab through OpsForge's `program` step (contract minor 2,
   OpsForge 1.2.0 or later: `MinMinor` raised). Run (examples) and Submit (every case, recorded, XP once, completes

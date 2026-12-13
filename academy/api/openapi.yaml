@@ -390,21 +390,21 @@ paths:
       - { name: item, in: path, required: true, schema: { type: string } }
     get:
       operationId: getSolution
-      summary: A coding challenge's reference solution
-      description: Per language, once the learner has an accepted submission.
+      summary: A challenge's reference solution
+      description: >-
+        Open at any time (no accepted submission needed): per language for a coding challenge, per file for a
+        manifest challenge.
       tags: [challenges]
       responses:
         "200":
-          description: The solution in each language.
+          description: The solution, per language or per file.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Solution" }
         "401": { $ref: "#/components/responses/NoSession" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: >-
-            The item is not a coding challenge (/problems/not-a-code-challenge), or no submission is accepted yet
-            (/problems/solution-locked).
+          description: The item is not a challenge (/problems/not-a-code-challenge).
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
@@ -1542,7 +1542,7 @@ components:
       properties:
         files:
           type: object
-          description: The reference solution per language
+          description: The reference solution, per language (coding) or per file (manifest)
           additionalProperties: { type: string }
     LabView:
       type: object

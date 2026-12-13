@@ -484,29 +484,21 @@ func (s *Service) Submissions(ctx context.Context, user int64, course, item stri
 	return s.repo.Submissions(ctx, user, course, item)
 }
 
-// Solution is the reference solution per language, once user has an accepted submission.
-func (s *Service) Solution(ctx context.Context, user int64, course, item string) (map[string]string, error) {
+// Solution is the reference solution, open to every learner at any time (no accepted submission needed): a manifest
+// challenge's solution files, or a coding challenge's solution per language.
+func (s *Service) Solution(ctx context.Context, _ int64, course, item string) (map[string]string, error) {
 	_, d, err := s.anyDef(ctx, course, item)
 	if err != nil {
 		return nil, err
 	}
-	subs, err := s.repo.Submissions(ctx, user, course, item)
-	if err != nil {
-		return nil, err
+	if d.IsManifest() {
+		return maps.Clone(d.Solution), nil
 	}
-	for _, sub := range subs {
-		if sub.Verdict == Accepted && d.IsManifest() {
-			return maps.Clone(d.Solution), nil
-		}
-		if sub.Verdict == Accepted {
-			out := map[string]string{}
-			for _, name := range d.Languages {
-				out[name] = d.Solution[Languages[name].File]
-			}
-			return out, nil
-		}
+	out := map[string]string{}
+	for _, name := range d.Languages {
+		out[name] = d.Solution[Languages[name].File]
 	}
-	return nil, ErrSolutionLocked
+	return out, nil
 }
 
 // Accepted are user's accepted submissions, oldest first (completions and XP).

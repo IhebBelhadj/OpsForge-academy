@@ -26,7 +26,7 @@ labs/<pack>/
     challenges/<id>/
       challenge.yml             # statement, difficulty, tests, limits
       starter/                  # files copied into the learner's workspace
-      solution/                 # reference files, revealed after acceptance
+      solution/                 # reference files, open to the learner at any time
   labs/<lab>.yml                # Phase 10 format + additions below; reusable across courses
   labs/<lab>/files/             # optional: files copied into the lab workspace (manifests to edit)
   assets/                       # images and SVG diagrams for lectures (served read-only)

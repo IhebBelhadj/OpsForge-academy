@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Lightbulb, Loader2, Lock, Minus, Play, RotateCcw, Send, X } from "lucide-react";
+import { Check, Lightbulb, Loader2, Minus, Play, RotateCcw, Send, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { actions, type ChallengeOutcome, type Item, keys, ProblemError, queries } from "@/api/client";
@@ -71,8 +71,7 @@ export function ManifestChallengeView({
   const readOnly = !(active in files);
 
   const submissions = useQuery(queries.submissions(item.course, item.id));
-  const accepted = (submissions.data ?? []).some((s) => s.verdict === "accepted");
-  const solution = useQuery({ ...queries.solution(item.course, item.id), enabled: accepted });
+  const solution = useQuery(queries.solution(item.course, item.id));
 
   const judge = useMutation({
     mutationFn: async (kind: "run" | "submit") => {
@@ -122,7 +121,7 @@ export function ManifestChallengeView({
           Description
         </TabsTrigger>
         <TabsTrigger value="solution" className="flex-none">
-          {accepted ? null : <Lock aria-hidden />} Solution
+          Solution
         </TabsTrigger>
         <TabsTrigger value="submissions" className="flex-none">
           Submissions ({submissions.data?.length ?? 0})
@@ -137,7 +136,6 @@ export function ManifestChallengeView({
         </h1>
         <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <DifficultyLabel level={challenge.difficulty} />
-          <span className="text-ink-soft">{challenge.xp} XP</span>
           <span className="text-ink-soft">Ready within {challenge.time_limit_s} s</span>
         </p>
         <Markdown className="mt-5">{challenge.statement}</Markdown>
@@ -186,14 +184,14 @@ export function ManifestChallengeView({
                   hint.mutate();
                 }}
               >
-                <Lightbulb aria-hidden /> Show hint {hints.length + 1} of {challenge.hints} (costs XP)
+                <Lightbulb aria-hidden /> Show hint {hints.length + 1} of {challenge.hints}
               </Button>
             ) : null}
           </div>
         ) : null}
       </TabsContent>
       <TabsContent value="solution" className="min-h-0 overflow-auto p-5 sm:p-6">
-        {accepted && solution.data ? (
+        {solution.data ? (
           <div className="space-y-4">
             {Object.entries(solution.data).map(([name, text]) => (
               <div key={name}>
@@ -205,11 +203,7 @@ export function ManifestChallengeView({
             ))}
           </div>
         ) : (
-          <div className="grid place-items-center gap-3 rounded-md border border-dashed border-control p-8 text-center">
-            <Lock aria-hidden className="size-6 text-ink-soft" />
-            <p className="font-semibold">Opens once a submission is accepted</p>
-            <p className="max-w-[40ch] text-sm text-ink-soft">Then compare the reference manifests with yours.</p>
-          </div>
+          <p className="text-ink-soft">{solution.isError ? "The solution could not be loaded." : "Loading…"}</p>
         )}
       </TabsContent>
       <TabsContent value="submissions" className="min-h-0 overflow-auto">
@@ -395,7 +389,6 @@ function Verdict({ outcome, next }: { outcome: ChallengeOutcome; next?: ReactNod
           <span className="text-sm font-normal text-ink-soft">Ready in {outcome.seconds} s</span>
         ) : null}
       </p>
-      {good && outcome.xp > 0 ? <p className="mt-1 text-sm">+{outcome.xp} XP</p> : null}
       <ol className="mt-3 space-y-1.5">
         {(outcome.tests ?? []).map((t) => (
           <li key={t.name} className="flex gap-2 text-sm">

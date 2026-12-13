@@ -37,6 +37,31 @@ window.ResizeObserver = class {
   }
 };
 
+// What React Flow needs to place handles and draw edges in jsdom (its documented test setup): the viewport's scale
+// from DOMMatrixReadOnly, and element sizes from their inline style (jsdom lays everything out at 0×0)
+class DOMMatrixReadOnlyStub {
+  m22: number;
+  constructor(transform?: string) {
+    const scale = /scale\(([\d.]+)\)/.exec(transform ?? "")?.[1];
+    this.m22 = scale === undefined ? 1 : Number(scale);
+  }
+}
+Object.assign(window, { DOMMatrixReadOnly: DOMMatrixReadOnlyStub });
+Object.defineProperties(HTMLElement.prototype, {
+  offsetWidth: {
+    configurable: true,
+    get(this: HTMLElement) {
+      return parseFloat(this.style.width) || 0;
+    },
+  },
+  offsetHeight: {
+    configurable: true,
+    get(this: HTMLElement) {
+      return parseFloat(this.style.height) || 0;
+    },
+  },
+});
+
 beforeAll(() => {
   server.listen({ onUnhandledFrame: "error" });
 });

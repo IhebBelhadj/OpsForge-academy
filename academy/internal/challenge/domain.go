@@ -24,7 +24,6 @@ var (
 	ErrNotACodeChallenge = errors.New("this item is not a coding challenge")
 	ErrLanguage          = errors.New("the challenge has no such language")
 	ErrCodeTooLarge      = errors.New("the code is too large")
-	ErrSolutionLocked    = errors.New("the solution opens once a submission is accepted")
 	ErrBusy              = errors.New("the lab is busy")
 	ErrLabDown           = errors.New("the lab is down")
 	ErrUnavailable       = errors.New("the running lab cannot run this challenge")

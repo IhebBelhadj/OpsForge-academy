@@ -1,7 +1,6 @@
 import { type ReactNode, useId, useState } from "react";
 
 import { setTheme, type Theme, useTheme } from "@/app/theme-toggle";
-import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -66,25 +65,12 @@ export function Settings() {
 
       <Group title="Labs">
         <Toggle label="Ask before abandoning a lab" hint="Abandoning tears the lab down and heals the links." initial />
-        <Toggle label="Ask before opening a hint" hint="Each hint takes 10 % off the lab's XP." initial />
+        <Toggle label="Ask before opening a hint" initial />
         <Toggle
           label="Run commands with a click"
           hint="The ▶ on a command types it in the terminal and presses Enter."
           initial
         />
-      </Group>
-
-      <Group title="Your data">
-        <Row label="Progress" hint="Every attempt, pass, note and badge, as one JSON file.">
-          <Button variant="outline" className="bg-surface">
-            Export progress
-          </Button>
-        </Row>
-        <Row label="Start over" hint="Deletes your progress on this machine. Courses and labs stay.">
-          <Button variant="outline" className="border-red/40 bg-surface text-red hover:bg-red-soft hover:text-red">
-            Delete my progress
-          </Button>
-        </Row>
       </Group>
     </div>
   );

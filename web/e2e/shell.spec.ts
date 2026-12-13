@@ -17,22 +17,23 @@ test("a deep link is answered by the app, an unknown page by its not-found view"
   await expect(page.getByRole("heading", { name: "No such course" })).toBeVisible();
   await page.goto("/no/such/page");
   await expect(page.getByRole("heading", { name: "No such page" })).toBeVisible();
-  await page.getByRole("link", { name: "Back to home" }).click();
-  await expect(page).toHaveURL("/");
+  await page.getByRole("link", { name: "Back to the courses" }).click();
+  await expect(page).toHaveURL("/courses");
 });
 
-test("the theme toggle pins light, then dark, then follows the system again", async ({ page }) => {
+test("the theme starts dark, then the toggle pins light, follows the system, and pins dark again", async ({ page }) => {
   await page.goto("/");
   const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "dark");
   const toggle = page.getByRole("button", { name: /^Theme:/ });
   await toggle.click();
   await expect(html).toHaveAttribute("data-theme", "light");
   await toggle.click();
-  await expect(html).toHaveAttribute("data-theme", "dark");
-  await page.reload();
-  await expect(html).toHaveAttribute("data-theme", "dark");
-  await page.getByRole("button", { name: /^Theme:/ }).click();
   await expect(html).not.toHaveAttribute("data-theme", /.+/);
+  await page.reload();
+  await expect(html).not.toHaveAttribute("data-theme", /.+/);
+  await page.getByRole("button", { name: /^Theme:/ }).click();
+  await expect(html).toHaveAttribute("data-theme", "dark");
 });
 
 test("the API needs a session, opened by POST /api/v1/sessions", async ({ request }) => {

@@ -17,7 +17,8 @@
 | Markdown | **react-markdown + remark-gfm + rehype-sanitize**, code via **Shiki** (VS Code's TextMate grammars and themes), diagrams via lazily loaded **Mermaid** | Lectures come from packs at runtime (no MDX compile); Shiki matches the editor's highlighting. |
 | Editor | **Monaco** (`monaco-editor` + `@monaco-editor/react`), **monaco-yaml** | Below. |
 | Terminal | **@xterm/xterm** + addons `fit`, `web-links`, `search`, `unicode11`, `webgl` | VS Code's integrated terminal is xterm.js. |
-| Fonts | Overpass, Source Serif 4, JetBrains Mono via **@fontsource** (self-hosted) | Works offline (Phase 10 depended on Google Fonts and a CDN). |
+| Fonts | Chakra Petch (headings, wordmark), IBM Plex Sans, Source Serif 4, JetBrains Mono via **@fontsource** (self-hosted) | Works offline (Phase 10 depended on Google Fonts and a CDN). |
+| Graphs | **React Flow** (`@xyflow/react`) through `components/flow` (`Flow`: read-only, fits its box, refits on resize, colours from the tokens), lazily loaded | Every graph on the site (the lab map today) is one; nodes carry their size and handles, so edges draw without measuring (and in jsdom, with `test/setup.ts`'s DOMMatrixReadOnly and offset stubs). |
 | Tests | Vitest, Testing Library, MSW (handlers generated from OpenAPI), Playwright | testing.md. |
 | Quality | ESLint (typescript-eslint strict, react-hooks, jsx-a11y), Prettier, `tsc --noEmit`, knip (dead code) | CI gates. |
 | Package manager | **pnpm** (installed: 10.6) | Fast, strict. |
@@ -34,10 +35,8 @@ components are for what nobody ships: the mimic panel, the course map art, the c
 | Split panes (player, lab, challenge) | shadcn **Resizable** (`react-resizable-panels`) |
 | Curriculum accordion | shadcn **Accordion** |
 | Tabs (Overview/Notes/Resources, Terminal/Lab map, Description/Solution/Submissions) | shadcn **Tabs** |
-| Course cards | shadcn **Card**; hover from **Aceternity** "Card Hover Effect" or "Focus Cards" (subtle variant) |
-| Course roadmap on the course page | **Aceternity** "Timeline" (sections as stations), restyled as a track |
-| Progress | shadcn **Progress**; XP counter **Magic UI** "Number Ticker" |
-| Course completion moment | **Magic UI** "Confetti" (once, respects reduced motion) |
+| Course cards | our own: `CourseCover` (the logo's rays per course) and a 1px rule border |
+| Graphs (lab map) | **React Flow**, through `components/flow` |
 | Live traffic on the mimic panel links | **Magic UI** "Animated Beam" (beams along a link while a check or transfer runs) |
 | Command palette (jump to course/item, run lab actions) | shadcn **Command** (cmdk) |
 | Dialogs, drawers, popovers, tooltips, toasts | shadcn **Dialog**, **Sheet**, **Popover**, **Tooltip**, **Sonner** |
@@ -135,10 +134,12 @@ features used by `lab` and `challenge`.
 
 ## Theming
 
-shadcn's CSS variables are set from the Phase 10 tokens (`--background` = paper, `--card` = enamel, `--foreground`
-= ink, `--primary` = ink, `--destructive` = signal red, `--chart-*` from lamps), light and dark ("night shift")
-themes via a `data-theme` attribute with system default. Lamp colours stay the only accents; borrowed components
-are restyled to them (no purple gradients from demos).
+shadcn's CSS variables are set from the tokens in `styles/app.css` (`--background` = paper, `--card` = surface,
+`--foreground` = ink, `--primary` = spark with `--on-spark` text, `--destructive` = red). Dark (night navy) is the
+default; light is a `data-theme="light"`; "system" removes the attribute and follows the OS (the light block is
+duplicated under `prefers-color-scheme: light`, and `tokens.test.ts` checks the two copies agree and every text
+colour reaches 4.5:1 on both grounds). The two hues are the logo's: spark (cyan) and red (crimson); green and amber
+only for passed and changed live. Borrowed components are restyled to them.
 
 ## Performance budgets
 

@@ -1294,7 +1294,7 @@ type Section struct {
 
 // Solution defines model for Solution.
 type Solution struct {
-	// Files The reference solution per language
+	// Files The reference solution, per language (coding) or per file (manifest)
 	Files map[string]string `json:"files"`
 }
 
@@ -1752,7 +1752,7 @@ type ServerInterface interface {
 	// RunCode Run code on a coding challenge's examples, or check a manifest challenge's files
 	// (POST /api/v1/courses/{course}/items/{item}/runs)
 	RunCode(w http.ResponseWriter, r *http.Request, course string, item string)
-	// GetSolution A coding challenge's reference solution
+	// GetSolution A challenge's reference solution
 	// (GET /api/v1/courses/{course}/items/{item}/solution)
 	GetSolution(w http.ResponseWriter, r *http.Request, course string, item string)
 	// ListSubmissions The learner's submissions to a coding challenge
@@ -6374,7 +6374,7 @@ type StrictServerInterface interface {
 	// RunCode Run code on a coding challenge's examples, or check a manifest challenge's files
 	// (POST /api/v1/courses/{course}/items/{item}/runs)
 	RunCode(ctx context.Context, request RunCodeRequestObject) (RunCodeResponseObject, error)
-	// GetSolution A coding challenge's reference solution
+	// GetSolution A challenge's reference solution
 	// (GET /api/v1/courses/{course}/items/{item}/solution)
 	GetSolution(ctx context.Context, request GetSolutionRequestObject) (GetSolutionResponseObject, error)
 	// ListSubmissions The learner's submissions to a coding challenge

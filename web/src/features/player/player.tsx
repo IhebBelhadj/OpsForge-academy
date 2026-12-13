@@ -149,7 +149,11 @@ function Loaded({ course, itemId }: { course: Course; itemId: string }) {
                     .filter((p) => p.section === si)
                     .map(({ item, number }) => (
                       <SidebarMenuItem key={item.id}>
-                        <SidebarMenuButton asChild isActive={item.id === itemId} className="h-auto py-2">
+                        <SidebarMenuButton
+                          asChild
+                          isActive={item.id === itemId}
+                          className="h-auto py-2 data-[active=true]:shadow-[inset_2px_0_0_var(--spark)]"
+                        >
                           <Link
                             to="/learn/$course/$item"
                             params={{ course: course.id, item: item.id }}
