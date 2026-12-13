@@ -1,0 +1,142 @@
+title: Expose and discover
+summary: Put a Service in front of a Deployment, call it by name, break its selector and fix it.
+minutes: 20
+xp: 150
+layout: stretched
+needs: [k3s]
+namespace: auto
+concepts: [Service, EndpointSlice, selector, DNS]
+briefing: |
+  The lab has started a Deployment `web` in `${ns}`: three pods of a small server that answers with its own name.
+  You give it a Service, call it by name from another pod, then break the Service the most common way and repair
+  it.
+
+  Your terminal's `opsforge kubectl` works in `${ns}` already.
+setup:
+  - run:
+      cmd: >-
+        opsforge kubectl -n ${ns} create deployment web --image=traefik/whoami:v1.11.0 --replicas=3 >/dev/null &&
+        opsforge kubectl -n ${ns} rollout status deploy/web --timeout=120s >/dev/null
+steps:
+  - id: expose
+    title: Expose the Deployment
+    body: |
+      ```
+      opsforge kubectl expose deployment web --port=80
+      opsforge kubectl get service web
+      opsforge kubectl get endpointslices -l kubernetes.io/service-name=web
+      ```
+
+      `expose` made a ClusterIP Service whose selector is the Deployment's, `app=web`. Its EndpointSlice lists the
+      three pods' addresses: compare them with `opsforge kubectl get pods -o wide`.
+    check:
+      probe:
+        steps:
+          - wait_until:
+              cmd: >-
+                [ "$(opsforge kubectl -n ${ns} get endpointslices -l kubernetes.io/service-name=web
+                -o jsonpath='{range .items[*].endpoints[*]}{.conditions.ready}{"\n"}{end}' | grep -c true)" -eq 3 ]
+              timeout: 60s
+            name: endpoints
+        expect:
+          endpoints.ok: "== 1"
+    solution:
+      - run: { cmd: "opsforge kubectl expose deployment web --port=80" }
+      - run: { cmd: "sleep 3; opsforge kubectl get service web" }
+      - run: { cmd: "opsforge kubectl get endpointslices -l kubernetes.io/service-name=web" }
+      - run: { cmd: "opsforge kubectl get pods -o wide" }
+  - id: call
+    title: Call it by name
+    body: |
+      Start a client pod that stays up, then run commands in it:
+
+      ```
+      opsforge kubectl run client --image=busybox:1.37.0 --restart=Never -- sleep 3600
+      opsforge kubectl exec client -- cat /etc/resolv.conf
+      opsforge kubectl exec client -- nslookup web.${ns}.svc.cluster.local
+      opsforge kubectl exec client -- wget -qO- http://web
+      ```
+
+      `resolv.conf` shows the search domains that turn `web` into `web.${ns}.svc.cluster.local`. Run the last
+      command a few times: `Hostname:` changes as each connection goes to another pod. The check calls through
+      your `client` pod, so leave it running.
+    check:
+      probe:
+        steps:
+          - wait_until:
+              cmd: >-
+                opsforge kubectl -n ${ns} exec client -- wget -qO- -T 5 http://web.${ns} | grep -q '^Hostname: web-'
+              timeout: 60s
+            name: call
+        expect:
+          call.ok: "== 1"
+    solution:
+      - run: { cmd: "opsforge kubectl run client --image=busybox:1.37.0 --restart=Never -- sleep 3600" }
+      - wait_until:
+          cmd: "[ \"$(opsforge kubectl -n ${ns} get pod client -o jsonpath='{.status.phase}')\" = Running ]"
+          timeout: 120s
+      - run: { cmd: "opsforge kubectl exec client -- cat /etc/resolv.conf" }
+      - run: { cmd: "opsforge kubectl exec client -- nslookup web.${ns}.svc.cluster.local" }
+      - run: { cmd: "for i in 1 2 3; do opsforge kubectl exec client -- wget -qO- http://web | head -1; done" }
+  - id: break
+    title: Break the selector
+    body: |
+      Point the Service at a label no pod has:
+
+      ```
+      opsforge kubectl patch service web -p '{"spec":{"selector":{"app":"wrong"}}}'
+      opsforge kubectl get endpointslices -l kubernetes.io/service-name=web
+      opsforge kubectl exec client -- wget -qO- -T 3 http://web
+      ```
+
+      The Service still exists, its name still resolves and its IP is unchanged, but the EndpointSlice is empty
+      (`<unset>`) and the call fails at once: `Connection refused`, since kube-proxy rejects connections to a Service
+      with no endpoint. This is how a Service with a typo in its selector looks.
+    check:
+      probe:
+        steps:
+          - wait_until:
+              cmd: >-
+                [ "$(opsforge kubectl -n ${ns} get endpointslices -l kubernetes.io/service-name=web
+                -o jsonpath='{range .items[*].endpoints[*]}{.addresses[0]}{"\n"}{end}' | grep -c .)" -eq 0 ]
+              timeout: 30s
+            name: empty
+        expect:
+          empty.ok: "== 1"
+    solution:
+      - run: { cmd: "opsforge kubectl patch service web -p '{\"spec\":{\"selector\":{\"app\":\"wrong\"}}}'" }
+      - run: { cmd: "sleep 3; opsforge kubectl get endpointslices -l kubernetes.io/service-name=web" }
+      - run: { cmd: "opsforge kubectl exec client -- wget -qO- -T 3 http://web; echo exit $?" }
+  - id: fix
+    title: Fix it
+    body: |
+      Compare the Service's selector with the pods' labels, and set it back:
+
+      ```
+      opsforge kubectl get service web -o jsonpath='{.spec.selector}'; echo
+      opsforge kubectl get pods --show-labels
+      opsforge kubectl patch service web -p '{"spec":{"selector":{"app":"web"}}}'
+      ```
+
+      The endpoints come back within a second, and so do the answers.
+    check:
+      probe:
+        steps:
+          - wait_until:
+              cmd: >-
+                [ "$(opsforge kubectl -n ${ns} get endpointslices -l kubernetes.io/service-name=web
+                -o jsonpath='{range .items[*].endpoints[*]}{.conditions.ready}{"\n"}{end}' | grep -c true)" -eq 3 ]
+              timeout: 30s
+            name: endpoints
+          - wait_until:
+              cmd: >-
+                opsforge kubectl -n ${ns} exec client -- wget -qO- -T 5 http://web.${ns} | grep -q '^Hostname: web-'
+              timeout: 30s
+            name: call
+        expect:
+          endpoints.ok: "== 1"
+          call.ok: "== 1"
+    solution:
+      - run: { cmd: "opsforge kubectl get service web -o jsonpath='{.spec.selector}'; echo" }
+      - run: { cmd: "opsforge kubectl get pods --show-labels" }
+      - run: { cmd: "opsforge kubectl patch service web -p '{\"spec\":{\"selector\":{\"app\":\"web\"}}}'" }

@@ -57,6 +57,14 @@ sections:
       - lab: roll-out-and-roll-back
       - lab: scale-across-regions
       - challenge: zero-downtime-rollout
+  - title: Services and DNS
+    items:
+      - lecture: services-and-endpoints
+      - lecture: nodeport-and-traefik
+      - lecture: service-discovery
+      - quiz: services-check
+      - lab: expose-and-discover
+      - challenge: find-me-by-name
   - title: When a region fails
     items:
       - lecture: node-heartbeats-and-eviction

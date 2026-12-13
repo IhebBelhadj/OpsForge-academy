@@ -1,0 +1,92 @@
+title: Services check
+minutes: 8
+questions:
+  - id: why
+    prompt: Why put a Service in front of pods rather than call their IP addresses?
+    choices:
+      - Pods have no IP addresses
+      - Pods are replaced with new addresses; the Service's name and IP stay
+      - A Service makes the pods faster
+    answer: 1
+    explain: Pods are disposable. The Service is the stable address, and it follows whichever pods match its selector.
+    see: services-and-endpoints
+  - id: empty
+    prompt: "A Service exists and has a ClusterIP, but its EndpointSlice lists no address. The likeliest cause?"
+    choices:
+      - The selector matches no ready pod
+      - CoreDNS is down
+      - The Service needs type NodePort
+      - kube-proxy is not installed
+    answer: 0
+    explain: Endpoints are the ready pods the selector matches. No match (a label typo) or no ready pod gives none.
+    see: services-and-endpoints
+  - id: not-ready
+    prompt: One of three pods behind a Service is running but not ready. Does it get traffic?
+    choices: ["Yes, like the others", "No, it is left out of the endpoints until it is ready", "Only from its own node"]
+    answer: 1
+    explain: Only ready pods are listed in the EndpointSlices, so only they receive traffic.
+    see: services-and-endpoints
+  - id: target-port
+    prompt: "A Service has `port: 80` and `targetPort: http`. What is `http`?"
+    choices:
+      - The protocol the Service speaks
+      - The name of a container port in the selected pods
+      - A second Service
+    answer: 1
+    explain: A named targetPort is looked up in each pod's container ports, so the number can change with the app.
+    see: services-and-endpoints
+  - id: kube-proxy
+    prompt: What does kube-proxy do?
+    choices:
+      - Listens on every Service IP and forwards requests
+      - Programs each node's packet filter so that Service IPs lead to ready pods
+      - Answers DNS queries for Services
+    answer: 1
+    explain: Nothing listens on a Service IP. kube-proxy rewrites packets to it towards one of the endpoints.
+    see: services-and-endpoints
+  - id: nodeport
+    prompt: A NodePort Service shows `80:31500/TCP`. Where can a client outside the cluster reach it?
+    choices:
+      - Port 80 of any node
+      - Port 31500 of any node
+      - Port 31500 of the node running the pod only
+    answer: 1
+    explain: The node port is opened on every node, and traffic to it reaches the pods wherever they run.
+    see: nodeport-and-traefik
+  - id: pending
+    prompt: In this lab, a LoadBalancer Service's EXTERNAL-IP stays `<pending>`. Why?
+    choices:
+      - The pods are not ready
+      - Nothing provides load balancers here (no cloud, servicelb disabled)
+      - The Service has no selector
+    answer: 1
+    explain: A controller from the cloud (or K3s's servicelb) must create the load balancer. Here none does.
+    see: nodeport-and-traefik
+  - id: fqdn
+    prompt: What is the full DNS name of the Service `api` in the namespace `shop`?
+    choices:
+      - "`api.shop.cluster.local`"
+      - "`api.shop.svc.cluster.local`"
+      - "`shop.api.svc.cluster.local`"
+      - "`api.svc.shop.local`"
+    answer: 1
+    explain: "Services are `<service>.<namespace>.svc.cluster.local`."
+    see: service-discovery
+  - id: short
+    prompt: A pod in the namespace `shop` asks for `db.billing`. What does it reach?
+    choices:
+      - The Service `db` in `shop`
+      - The Service `db` in `billing`
+      - "Nothing: short names only work inside a namespace"
+    answer: 1
+    explain: The search domain `svc.cluster.local` completes `db.billing` to `db.billing.svc.cluster.local`.
+    see: service-discovery
+  - id: same-ns
+    prompt: Why refer to a Service in your own namespace by its short name (`web`) in manifests?
+    choices:
+      - It is faster to resolve than the full name
+      - The same manifests then work in any namespace they are deployed to
+      - Full names are not allowed
+    answer: 1
+    explain: The pod's first search domain is its own namespace, so `web` always means this namespace's `web`.
+    see: service-discovery

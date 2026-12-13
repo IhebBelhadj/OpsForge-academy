@@ -1,0 +1,59 @@
+title: Find me by name
+difficulty: easy
+minutes: 10
+xp: 50
+needs: [k3s]
+statement: |
+  The Deployment in `deployment.yaml` (already applied, read-only) runs two pods of an API server, labelled
+  `app: api`, listening on the container port named `http`.
+
+  Write a Service in `service.yaml` so that other pods reach the API as **`api.<namespace>:8080`**:
+
+  - named `api`, of the default type (ClusterIP);
+  - selecting the API's pods;
+  - port **8080**, sent to the pods' port **by its name**, `http`.
+
+  ```
+  $ kubectl exec client -- wget -qO- http://api:8080
+  Hostname: api-7d4b9c8f6-x2mzq
+  ...
+  ```
+files: [service.yaml]
+time_limit: 90s
+setup:
+  - run: { cmd: "opsforge kubectl -n ${ns} apply -f deployment.yaml" }
+tests:
+  - name: the Service has both pods behind it
+    probe:
+      steps:
+        - wait_until:
+            cmd: >-
+              [ "$(opsforge kubectl -n ${ns} get endpointslices -l kubernetes.io/service-name=api
+              -o jsonpath='{range .items[*].endpoints[*]}{.conditions.ready}{"\n"}{end}' | grep -c true)" -eq 2 ]
+            timeout: 30s
+          name: endpoints
+      expect: { endpoints.ok: "== 1" }
+  - name: it targets the port by name
+    probe:
+      steps:
+        - run:
+            cmd: >-
+              [ "$(opsforge kubectl -n ${ns} get service api
+              -o jsonpath='{.spec.ports[0].port}/{.spec.ports[0].targetPort}')" = 8080/http ]
+          name: target
+      expect: { target.exit: "== 0" }
+  - name: a pod reaches it as api.<namespace>:8080
+    action:
+      - run: { cmd: "opsforge kubectl -n ${ns} run client --image=busybox:1.37.0 --restart=Never -- sleep 600" }
+    probe:
+      steps:
+        - wait_until:
+            cmd: >-
+              opsforge kubectl -n ${ns} exec client -- wget -qO- -T 5 http://api.${ns}:8080
+              | grep -q '^Hostname: api-'
+            timeout: 60s
+          name: call
+      expect: { call.ok: "== 1" }
+hints:
+  - "The Service's selector must match the pods' labels (look at the template's `labels`), not the Deployment's name."
+  - "`targetPort` takes a container port's name as well as a number."
