@@ -1,0 +1,412 @@
+title: Kubernetes Fundamentals final
+minutes: 30
+draw: 25
+pass: 70
+shuffle: true
+questions:
+  - id: orchestrator
+    prompt: "What does an orchestrator such as Kubernetes add over starting containers by hand on each machine?"
+    choices:
+      - "Faster containers"
+      - "It keeps the containers you asked for running across machines, replacing the ones that fail"
+      - "A different container image format"
+      - "It removes the need for container images"
+    answer: 1
+    explain: "You describe what should run; Kubernetes places it on machines and keeps it that way."
+    see: from-containers-to-orchestration
+  - id: datastore
+    prompt: "Which component is the only one that talks to the cluster's datastore?"
+    choices:
+      - "The scheduler"
+      - "The kubelet"
+      - "The API server"
+      - "kube-proxy"
+    answer: 2
+    explain: "Everything else, kubectl included, reads and writes objects through the API server."
+    see: control-plane-and-nodes
+  - id: scheduler
+    prompt: "A new pod has no node yet. Which component picks one?"
+    choices:
+      - "The scheduler"
+      - "The kubelet on each node, by vote"
+      - "The Deployment controller"
+      - "CoreDNS"
+    answer: 0
+    explain: "The scheduler writes the chosen node into the pod; that node's kubelet then starts it."
+    see: control-plane-and-nodes
+  - id: kubelet
+    prompt: "What starts and watches the containers on a node?"
+    choices:
+      - "The API server"
+      - "The kubelet"
+      - "etcd"
+      - "Traefik"
+    answer: 1
+    explain: "The kubelet is the agent on every node: it runs the pods assigned to its node and reports their status."
+    see: control-plane-and-nodes
+  - id: delete-pod
+    prompt: "You delete one of the three pods of a Deployment. What happens next?"
+    choices:
+      - "The Deployment shrinks to two replicas"
+      - "A controller sees two where three are wanted and creates a new pod"
+      - "Nothing until you run kubectl apply again"
+      - "The other two pods restart"
+    answer: 1
+    explain: "Controllers compare the desired state with the actual state and act on the difference."
+    see: desired-state
+  - id: status
+    prompt: "Who writes an object's `status`?"
+    choices:
+      - "You, in the manifest"
+      - "Kubernetes: controllers and kubelets report what is actually there"
+      - "kubectl apply, from the spec"
+      - "Nobody: it is computed when you read it"
+    answer: 1
+    explain: "You write `spec`, the desired state; the system writes `status`, the observed state."
+    see: objects-spec-and-status
+  - id: apply
+    prompt: "Why do the labs use `kubectl apply -f` rather than `kubectl create -f`?"
+    choices:
+      - "apply is faster"
+      - "apply can run again on the same file to update the objects; create fails when they exist"
+      - "create cannot read files"
+      - "apply skips validation"
+    answer: 1
+    explain: "apply is declarative: the file is the desired state, and applying it again moves the cluster to it."
+    see: imperative-and-declarative
+  - id: selector
+    prompt: "Which pods does `kubectl get pods -l 'tier in (frontend,api)'` list?"
+    choices:
+      - "Pods with both labels"
+      - "Pods whose `tier` label is `frontend` or `api`"
+      - "Pods named frontend or api"
+      - "Pods without a tier label"
+    answer: 1
+    explain: "A set-based selector matches when the label's value is one of those listed."
+    see: labels-and-selectors
+  - id: names
+    prompt: "Which flag prints only `kind/name`, one per line, handy in scripts?"
+    choices:
+      - "`-o wide`"
+      - "`-o name`"
+      - "`-o yaml`"
+      - "`--show-labels`"
+    answer: 1
+    explain: "`-o name` prints `pod/web-...` lines that other kubectl commands accept."
+    see: output-formats
+  - id: jsonpath
+    prompt: "Which command prints only the node a pod `web` runs on?"
+    choices:
+      - "`kubectl get pod web -o jsonpath='{.spec.nodeName}'`"
+      - "`kubectl get pod web --node`"
+      - "`kubectl describe node web`"
+      - "`kubectl get pod web -o name`"
+    answer: 0
+    explain: "`spec.nodeName` holds the node the scheduler chose; jsonpath prints that one field."
+    see: output-formats
+  - id: labels-many
+    prompt: "How do labels differ from names?"
+    choices:
+      - "They are the same thing"
+      - "A name is unique per kind in a namespace; any number of objects can share a label"
+      - "Labels are only for nodes"
+      - "Names can be changed, labels cannot"
+    answer: 1
+    explain: "Selectors pick groups of objects by label: that is how a Service or a Deployment finds its pods."
+    see: labels-and-selectors
+  - id: spec-change
+    prompt: "You edit a Deployment's manifest and apply it again. What is compared?"
+    choices:
+      - "Nothing: it is replaced"
+      - "The new desired state with what is stored, and only the difference is changed"
+      - "The file's date"
+      - "The image digests only"
+    answer: 1
+    explain: "The API stores the new spec; controllers then move the cluster towards it."
+    see: objects-spec-and-status
+  - id: shared
+    prompt: "What do the containers of one pod share?"
+    choices:
+      - "Nothing"
+      - "The network (one IP, `localhost` between them) and the pod's volumes"
+      - "Their filesystem root"
+      - "Their image"
+    answer: 1
+    explain: "A pod is one network identity and a set of volumes; each container still has its own filesystem."
+    see: what-is-a-pod
+  - id: crashloop
+    prompt: "A pod's status is `CrashLoopBackOff`. What does it mean?"
+    choices:
+      - "The image cannot be pulled"
+      - "The container keeps exiting and the kubelet waits longer before each restart"
+      - "The node is down"
+      - "The pod has no node"
+    answer: 1
+    explain: "The back-off grows between restarts (up to five minutes) while the container keeps failing."
+    see: pod-lifecycle
+  - id: pull
+    prompt: "A pod stays in `ImagePullBackOff`. Where is the reason written?"
+    choices:
+      - "In the container's logs"
+      - "In the pod's events, shown by `kubectl describe pod`"
+      - "In the Service"
+      - "Nowhere: the kubelet keeps it"
+    answer: 1
+    explain: "No container started, so there are no logs; the kubelet's `Failed to pull image` event says why."
+    see: describe-and-events
+  - id: exit-127
+    prompt: "A container ended with exit code 127. The likeliest cause?"
+    choices:
+      - "Out of memory"
+      - "Its command does not exist in the image (a typo, a missing binary)"
+      - "It was stopped by the user"
+      - "A failed readiness probe"
+    answer: 1
+    explain: "127 is the shell's \"command not found\"; an out-of-memory kill shows `OOMKilled` and 137."
+    see: describe-and-events
+  - id: init
+    prompt: "How do init containers run?"
+    choices:
+      - "In parallel with the app containers"
+      - "One after another, each to success, before the app containers start"
+      - "After the app containers exit"
+      - "Only when the pod restarts"
+    answer: 1
+    explain: "Until every init container has succeeded, the app containers do not start."
+    see: multi-container-pods
+  - id: init-status
+    prompt: "A pod shows `Init:0/1` for minutes. What is happening?"
+    choices:
+      - "Its image is downloading"
+      - "Its one init container has not finished yet"
+      - "It has no node"
+      - "It finished and is waiting to be deleted"
+    answer: 1
+    explain: "Read the init container's logs with `kubectl logs <pod> -c <init container>` to see what it waits for."
+    see: multi-container-pods
+  - id: previous
+    prompt: >-
+              A container crashed and the kubelet has already started a new one. Which command shows the crashed
+              one's output?
+    choices:
+      - "`kubectl logs <pod>`"
+      - "`kubectl logs <pod> --previous`"
+      - "`kubectl describe pod <pod>`"
+      - "`kubectl get events`"
+    answer: 1
+    explain: "`logs` reads the current container; `--previous` reads the instance before it."
+    see: pod-lifecycle
+  - id: emptydir
+    prompt: "Two containers of one pod must share files. Which volume suits it?"
+    choices:
+      - "A hostPath on the node"
+      - "An `emptyDir`, mounted in both"
+      - "A ConfigMap"
+      - "None: they already share files"
+    answer: 1
+    explain: "An emptyDir lives as long as the pod and can be mounted by each of its containers."
+    see: multi-container-pods
+  - id: owners
+    prompt: "How are Deployments, ReplicaSets and Pods related?"
+    choices:
+      - "A Deployment runs pods directly"
+      - "A Deployment manages ReplicaSets, which keep the pods running"
+      - "A ReplicaSet manages Deployments"
+      - "They are unrelated"
+    answer: 1
+    explain: "Each version of the pod template gets its own ReplicaSet; the Deployment moves pods between them."
+    see: deployments-and-replicasets
+  - id: new-rs
+    prompt: "You change a Deployment's image. What happens to the old ReplicaSet?"
+    choices:
+      - "It is deleted"
+      - "It is scaled down to zero and kept, so you can roll back"
+      - "It keeps its pods"
+      - "It is renamed"
+    answer: 1
+    explain: >-
+               Old ReplicaSets stay at zero replicas (up to `revisionHistoryLimit`); `rollout undo` scales one back
+               up.
+    see: rolling-updates
+  - id: surge
+    prompt: "A rolling update has `maxUnavailable: 0` and `maxSurge: 1`, 3 replicas. What does it do?"
+    choices:
+      - "Stops all three, then starts three"
+      - "Starts one new pod, waits until it is ready, removes an old one, and repeats"
+      - "Starts three new pods at once"
+      - "Removes one pod before each new one"
+    answer: 1
+    explain: "Never fewer than 3 ready, at most 4 in all: the safest rollout for availability."
+    see: rolling-updates
+  - id: stuck
+    prompt: "A rollout to a bad image is stuck. What do users of the app see?"
+    choices:
+      - "An outage"
+      - "The old pods keep serving; the rollout waits"
+      - "Half the requests fail"
+      - "The Deployment deletes itself"
+    answer: 1
+    explain: "With the default settings, the new pods never become ready, so the old ones are not removed."
+    see: rolling-updates
+  - id: undo
+    prompt: "Which command returns a Deployment to its previous template?"
+    choices:
+      - "`kubectl rollout undo deployment/web`"
+      - "`kubectl delete deployment web`"
+      - "`kubectl rollout pause deployment/web`"
+      - "`kubectl scale deployment web --replicas=0`"
+    answer: 0
+    explain: "`undo` rolls out the previous revision's template again (as a new revision)."
+    see: rolling-updates
+  - id: recreate
+    prompt: "When is the `Recreate` strategy the right choice?"
+    choices:
+      - "Always: it is faster"
+      - "When two versions must never run at the same time, e.g. a schema change"
+      - "For stateless web servers"
+      - "Never: it is deprecated"
+    answer: 1
+    explain: "Recreate stops every old pod before starting new ones: a short outage instead of a mix of versions."
+    see: recreate-or-rolling
+  - id: readiness
+    prompt: "What makes a rolling update wait for a new pod before removing an old one?"
+    choices:
+      - "The pod's readiness: a pod counts as available only once it is ready"
+      - "The pod's age"
+      - "The node's load"
+      - "Nothing: it never waits"
+    answer: 0
+    explain: "Without a readiness probe a pod is ready as soon as it starts, even if the app is not yet serving."
+    see: recreate-or-rolling
+  - id: service-why
+    prompt: "Why call a Service rather than the pods' IP addresses?"
+    choices:
+      - "Pods have no IP"
+      - "Pods are replaced with new IPs; the Service's name and IP stay"
+      - "Services are faster"
+      - "Pod IPs work only on one node"
+    answer: 1
+    explain: "The Service is the stable front door, following whichever pods match its selector."
+    see: services-and-endpoints
+  - id: no-endpoints
+    prompt: "A Service has a ClusterIP but no endpoints. The likeliest cause?"
+    choices:
+      - "Its selector matches no ready pod"
+      - "CoreDNS is down"
+      - "It needs type NodePort"
+      - "The cluster is out of IPs"
+    answer: 0
+    explain: "Endpoints are the ready pods matching the selector: a label typo leaves none."
+    see: services-and-endpoints
+  - id: targetport
+    prompt: "A Service has `targetPort: http`. What is `http`?"
+    choices:
+      - "A protocol setting"
+      - "The name of a container port in the pods"
+      - "A DNS name"
+      - "The Service's own port"
+    answer: 1
+    explain: "A named targetPort is looked up in each pod's container ports."
+    see: services-and-endpoints
+  - id: nodeport
+    prompt: "What does a NodePort Service add to a ClusterIP Service?"
+    choices:
+      - "A public DNS name"
+      - "A port opened on every node that forwards to the Service"
+      - "A load balancer in the cloud"
+      - "HTTP routing by path"
+    answer: 1
+    explain: "Any node's address on that port (30000-32767) reaches the Service, whichever node runs the pods."
+    see: nodeport-and-traefik
+  - id: fqdn
+    prompt: "What is the full DNS name of Service `db` in namespace `billing`?"
+    choices:
+      - "`db.billing`"
+      - "`db.billing.svc.cluster.local`"
+      - "`billing.db.cluster.local`"
+      - "`db.svc.billing.local`"
+    answer: 1
+    explain: "`<service>.<namespace>.svc.cluster.local`; shorter forms work through the search domains."
+    see: service-discovery
+  - id: short
+    prompt: "A pod in namespace `shop` calls `http://web`. Which Service does it reach?"
+    choices:
+      - "`web` in `default`"
+      - "`web` in `shop`"
+      - "Any `web`, at random"
+      - "None: short names do not resolve"
+    answer: 1
+    explain: "The pod's first search domain is its own namespace, `shop.svc.cluster.local`."
+    see: service-discovery
+  - id: ingress
+    prompt: "What sends outside HTTP requests to Services by host name and path?"
+    choices:
+      - "kube-proxy"
+      - "An ingress controller such as Traefik"
+      - "CoreDNS"
+      - "The kubelet"
+    answer: 1
+    explain: "One entry point for HTTP, routing to many ClusterIP Services; Course 3 covers it."
+    see: nodeport-and-traefik
+  - id: refused
+    prompt: "A Service's selector matches no pod. What does a client calling it get?"
+    choices:
+      - "The request waits forever"
+      - "An immediate connection refused"
+      - "A 404 page from Kubernetes"
+      - "An answer from a random pod"
+    answer: 1
+    explain: "kube-proxy rejects connections to a Service without endpoints, so the call fails at once."
+    see: services-and-endpoints
+  - id: same-name
+    prompt: "Can two Deployments both be called `web`?"
+    choices:
+      - "Never"
+      - "Yes, in two different namespaces"
+      - "Yes, in the same namespace"
+      - "Only with different images"
+    answer: 1
+    explain: "Names are unique per kind within a namespace."
+    see: namespaces-and-contexts
+  - id: cluster-wide
+    prompt: "Which of these is not in any namespace?"
+    choices:
+      - "A Pod"
+      - "A Service"
+      - "A Node"
+      - "A ConfigMap"
+    answer: 2
+    explain: >-
+               Nodes, Namespaces, StorageClasses and PersistentVolumes belong to the whole cluster (`kubectl api-
+               resources --namespaced=false`).
+    see: namespaces-and-contexts
+  - id: all-ns
+    prompt: "Which flag lists pods in every namespace?"
+    choices:
+      - "`-n all`"
+      - "`-A`"
+      - "`--everything`"
+      - "`-o wide`"
+    answer: 1
+    explain: "`-A` (`--all-namespaces`) also adds a NAMESPACE column."
+    see: namespaces-and-contexts
+  - id: api-server-k3s
+    prompt: "In this K3s cluster, why is there no API server pod in `kube-system`?"
+    choices:
+      - "It is turned off"
+      - "K3s runs the API server, scheduler and controller manager inside its own `k3s` process"
+      - "It runs on the gateway"
+      - "It is in `kube-public`"
+    answer: 1
+    explain: "kubeadm clusters run them as static pods; K3s builds them into one binary."
+    see: where-the-system-lives
+  - id: lease
+    prompt: "What does the `kube-node-lease` namespace hold?"
+    choices:
+      - "The nodes' disks"
+      - "One Lease per node, renewed as its heartbeat"
+      - "Expired pods"
+      - "The cluster's certificates"
+    answer: 1
+    explain: "The node controller watches these Leases to notice a node that has gone silent."
+    see: where-the-system-lives

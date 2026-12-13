@@ -65,6 +65,12 @@ sections:
       - quiz: services-check
       - lab: expose-and-discover
       - challenge: find-me-by-name
+  - title: Namespaces and the shape of a cluster
+    items:
+      - lecture: namespaces-and-contexts
+      - lecture: where-the-system-lives
+      - challenge: wrong-selector
+      - quiz: fundamentals-final
   - title: When a region fails
     items:
       - lecture: node-heartbeats-and-eviction

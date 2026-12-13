@@ -1,0 +1,55 @@
+title: The wrong selector
+difficulty: easy
+minutes: 15
+xp: 60
+needs: [k3s]
+statement: |
+  A teammate wrote three manifests for a small web app and nothing works: the Deployment is refused, and once that
+  is fixed no request reaches a pod. Find the three mistakes and fix them.
+
+  - `deployment.yaml`: a Deployment `shop` of **2** replicas of `traefik/whoami:v1.11.0`, its pods labelled
+    `app: shop`, serving on the container port named `web` (80).
+  - `service.yaml`: a Service `shop`, port **80**, sending to the pods' port named `web`.
+  - `client.yaml`: a pod that calls `http://shop` (leave it as it is).
+
+  When you are done, the client's log shows the pods answering:
+
+  ```
+  $ kubectl logs client
+  Hostname: shop-6d5b8c7f9-q4wzk
+  ```
+files: [deployment.yaml, service.yaml, client.yaml]
+time_limit: 120s
+tests:
+  - name: the Deployment is ready
+    probe:
+      steps:
+        - wait_until:
+            cmd: >-
+              [ "$(opsforge kubectl -n ${ns} get deployment shop -o jsonpath='{.status.readyReplicas}')" = 2 ]
+            timeout: 60s
+          name: ready
+      expect: { ready.ok: "== 1" }
+  - name: the Service has both pods behind it
+    probe:
+      steps:
+        - wait_until:
+            cmd: >-
+              [ "$(opsforge kubectl -n ${ns} get endpointslices -l kubernetes.io/service-name=shop
+              -o jsonpath='{range .items[*].endpoints[*]}{.conditions.ready}{"\n"}{end}' | grep -c true)" -eq 2 ]
+            timeout: 30s
+          name: endpoints
+      expect: { endpoints.ok: "== 1" }
+  - name: the client reaches the pods
+    probe:
+      steps:
+        - wait_until:
+            cmd: "opsforge kubectl -n ${ns} logs client --tail=20 | grep -q '^Hostname: shop-'"
+            timeout: 60s
+          name: call
+      expect: { call.ok: "== 1" }
+hints:
+  - "A Deployment's `selector.matchLabels` must match its own template's labels, or the API server refuses it."
+  - "`opsforge kubectl get endpointslices -l kubernetes.io/service-name=shop` empty: compare the Service's selector
+    with the pods' labels (`get pods --show-labels`)."
+  - "A named `targetPort` must be a name the container declares in `ports`."
