@@ -13,7 +13,7 @@ let chunk: Promise<Chunk> | undefined;
 function loadMonaco() {
   chunk ??= import("./monaco").then((m) => {
     const css = getComputedStyle(document.documentElement);
-    const v = (name: string) => css.getPropertyValue(name).trim();
+    const v = (name: string) => monacoColor(css.getPropertyValue(name).trim());
     m.monaco.editor.defineTheme("academy", {
       base: "vs-dark",
       inherit: true,
@@ -31,6 +31,22 @@ function loadMonaco() {
     chunk = undefined; // the next mount tries again
   });
   return chunk;
+}
+
+/** A CSS colour as Monaco takes it, #rrggbb (it throws on anything else, and the build shortens #111111 to #111):
+ * short hex expanded, other syntaxes resolved by a canvas, which reports opaque colours as #rrggbb. */
+export function monacoColor(color: string): string {
+  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(color);
+  if (short)
+    return `#${short
+      .slice(1)
+      .map((d) => d + d)
+      .join("")}`;
+  if (/^#[0-9a-f]{6}$/i.test(color)) return color;
+  const ctx = document.createElement("canvas").getContext("2d");
+  if (!ctx) return color;
+  ctx.fillStyle = color;
+  return ctx.fillStyle;
 }
 
 export interface EditorSurfaceProps {
